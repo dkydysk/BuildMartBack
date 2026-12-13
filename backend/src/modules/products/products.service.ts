@@ -181,28 +181,56 @@ export async function updateProduct(id: number, input: UpdateProductInput): Prom
   return updated;
 }
 
+/** Raised inside a delete transaction when a new reference appeared before the locks were taken. */
+class ReferencesChangedError extends Error {}
+
+const DELETE_ATTEMPTS = 3;
+
+async function findReferencingIds(manager: EntityManager, id: number): Promise<number[]> {
+  const rows = (await manager.query(
+    'SELECT "id" FROM "products" WHERE $1 = ANY("related_product_ids") AND "deleted_at" IS NULL',
+    [id],
+  )) as { id: number }[];
+  return rows.map((row) => row.id);
+}
+
+async function deleteProductInTransaction(manager: EntityManager, id: number): Promise<void> {
+  // Lock the product together with every product that lists it as related (ascending ids).
+  const locked = await lockProducts(manager, [id, ...(await findReferencingIds(manager, id))]);
+  if (!locked.has(id)) throw HttpError.notFound('Product not found');
+
+  // While the product is locked nobody can add a reference to it, so this list is final.
+  // A reference committed between the first query and the lock cannot be locked now without
+  // breaking the lock order: start over instead.
+  const referencing = await findReferencingIds(manager, id);
+  if (referencing.some((referencingId) => !locked.has(referencingId))) throw new ReferencesChangedError();
+
+  await manager.getRepository(CartItem).delete({ productId: id });
+  if (referencing.length > 0) {
+    await manager.query(
+      'UPDATE "products" SET "related_product_ids" = array_remove("related_product_ids", $1) WHERE "id" = ANY($2::int[])',
+      [id, referencing],
+    );
+  }
+  await manager.getRepository(Product).softDelete(id);
+}
+
 /**
  * Soft delete: the row is kept for history (deleted_at is set) and disappears from the catalog.
  * References are cleaned up in the same transaction: the product is removed from every cart
  * and from other products' related lists. Cached catalog pages are dropped afterwards.
  */
 export async function deleteProduct(id: number): Promise<void> {
-  await AppDataSource.transaction(async (manager) => {
-    // Lock the product together with every product that lists it as related (ascending ids).
-    const referencing = (await manager.query(
-      'SELECT "id" FROM "products" WHERE $1 = ANY("related_product_ids") AND "deleted_at" IS NULL',
-      [id],
-    )) as { id: number }[];
-    const locked = await lockProducts(manager, [id, ...referencing.map((row) => row.id)]);
-    if (!locked.has(id)) throw HttpError.notFound('Product not found');
-
-    const repository = manager.getRepository(Product);
-    await manager.getRepository(CartItem).delete({ productId: id });
-    await manager.query(
-      'UPDATE "products" SET "related_product_ids" = array_remove("related_product_ids", $1) WHERE $1 = ANY("related_product_ids")',
-      [id],
-    );
-    await repository.softDelete(id);
-  });
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await AppDataSource.transaction((manager) => deleteProductInTransaction(manager, id));
+      break;
+    } catch (error) {
+      if (!(error instanceof ReferencesChangedError)) throw error;
+      if (attempt >= DELETE_ATTEMPTS) {
+        throw HttpError.conflict('The product was modified concurrently, please retry');
+      }
+    }
+  }
   await invalidateCatalogCache();
 }

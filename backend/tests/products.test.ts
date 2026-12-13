@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
+import { AppDataSource } from '../src/database/data-source';
 import { bearer, loginAdmin, registerCustomer } from './helpers/auth';
 import { closeDatabase, resetDatabase } from './helpers/db';
 
@@ -260,5 +261,32 @@ describe('concurrent product writes', () => {
     // Either the update ran first (and the delete then removed the reference) or it saw b deleted.
     expect([200, 400]).toContain(patch.status);
     expect((await request(app).get(`/api/products/${a}`)).body.related_product_ids).toEqual([]);
+  });
+});
+
+describe('deleting a product while a reference to it is being added', () => {
+  it('retries with the new reference locked and still cleans it up', async () => {
+    const create = (title: string) =>
+      request(app).post('/api/products').set(bearer(adminToken)).send(newProduct({ title })).then((res) => res.body.id as number);
+    const referrer = await create('Referrer');
+    const target = await create('Target');
+
+    // A concurrent writer holds both rows and adds the reference only after DELETE took its snapshot.
+    const writer = AppDataSource.createQueryRunner();
+    await writer.connect();
+    await writer.startTransaction();
+    await writer.query('SELECT id FROM products WHERE id = ANY($1::int[]) ORDER BY id FOR NO KEY UPDATE', [
+      [referrer, target],
+    ]);
+
+    const deletion = request(app).delete(`/api/products/${target}`).set(bearer(adminToken)).then((res) => res);
+    await new Promise((resolve) => setTimeout(resolve, 300)); // DELETE is now waiting for the lock
+
+    await writer.query('UPDATE products SET related_product_ids = ARRAY[$1::int] WHERE id = $2', [target, referrer]);
+    await writer.commitTransaction();
+    await writer.release();
+
+    expect((await deletion).status).toBe(204);
+    expect((await request(app).get(`/api/products/${referrer}`)).body.related_product_ids).toEqual([]);
   });
 });
