@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate, authorize } from '../../middleware/auth';
+import { promoLimiter } from '../../middleware/rate-limit';
 import { validate } from '../../middleware/validate';
 import { addCartItemSchema, applyPromoSchema, cartItemIdParamsSchema, updateCartItemSchema } from './cart.schemas';
 import * as cartService from './cart.service';
@@ -33,7 +34,7 @@ cartRouter.delete('/items/:id', async (req, res) => {
   res.json(await cartService.removeItem(req.user!.id, id));
 });
 
-cartRouter.post('/apply-promo', async (req, res) => {
+cartRouter.post('/apply-promo', promoLimiter, async (req, res) => {
   const { code } = validate(applyPromoSchema, req.body);
   res.json(await cartService.applyPromoCode(req.user!.id, code));
 });

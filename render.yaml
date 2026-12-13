@@ -17,6 +17,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: TRUST_PROXY
+        value: "1" # Render's load balancer
       - key: DATABASE_URL
         sync: false # Neon connection string
       - key: DB_SSL
@@ -39,7 +41,7 @@ services:
       - key: ADMIN_EMAIL
         value: admin@buildmart.local
       - key: ADMIN_PASSWORD
-        sync: false
+        sync: false # 12+ characters, mix of upper/lower case, digits, symbols
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY

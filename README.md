@@ -115,7 +115,7 @@ TEST_REDIS_URL=redis://localhost:6379/1 npm test
 
 | Переменная | По умолчанию | Описание |
 |---|---|---|
-| `NODE_ENV` | `development` | `development` / `production` / `test`. В `production` обязательны стойкий `JWT_SECRET` (≥ 32 символов) и не дефолтный `ADMIN_PASSWORD` |
+| `NODE_ENV` | `development` | `development` / `production` / `test`. В `production` обязательны стойкий `JWT_SECRET` (≥ 32 символов) и сложный `ADMIN_PASSWORD` (≥ 12 символов, 3 из 4 классов: строчные, прописные, цифры, спецсимволы) |
 | `PORT` | `3000` | порт HTTP-сервера (Render задаёт сам) |
 | `APP_PORT` | `3000` | порт API на хосте в docker compose |
 | `PUBLIC_URL` | `RENDER_EXTERNAL_URL` или `http://localhost:3000` | публичный адрес API (для локально раздаваемых картинок) |
@@ -133,6 +133,9 @@ TEST_REDIS_URL=redis://localhost:6379/1 npm test
 | `JWT_EXPIRES_IN` | `1d` | срок жизни токена (`15m`, `12h`, `7d`, …) |
 | `BCRYPT_SALT_ROUNDS` | `10` | стоимость bcrypt |
 | `AUTH_RATE_LIMIT_MAX` | `20` | попыток входа/регистрации с одного IP за 15 минут |
+| `PROMO_RATE_LIMIT_MAX` | `10` | проверок промокода с одного IP в минуту (защита от перебора) |
+| `API_RATE_LIMIT_MAX` | `300` | запросов к API с одного IP в минуту |
+| `TRUST_PROXY` | `false` | число прокси перед API (`1` на Render); локально `false`, чтобы `X-Forwarded-For` нельзя было подделать |
 | `SEED_ON_START` | `false` | выполнять идемпотентный сид при старте |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `admin@buildmart.local` / `Admin12345!` | учётная запись администратора, создаваемая сидом |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | пусто | доступ к Cloudinary; без них картинки раздаются самим API из `/static` |
@@ -291,7 +294,7 @@ CORS: разрешённые origin'ы задаются в `CORS_ORIGINS`; ра�
    - `buildmart-api` — web service из `backend/Dockerfile`;
    - `buildmart-storefront` — static site из `frontend/`;
    - `buildmart-cache` — Key Value (Redis) для кэша.
-3. Заполнить запрошенные переменные: `DATABASE_URL` (Neon), `ADMIN_PASSWORD`,
+3. Заполнить запрошенные переменные: `DATABASE_URL` (Neon), `ADMIN_PASSWORD` (не короче 12 символов, с буквами разного регистра, цифрами и/или спецсимволами),
    `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. `JWT_SECRET`
    генерируется автоматически, `REDIS_URL` подставляется из Key Value.
 4. После деплоя проверить `https://<api>.onrender.com/api/health` и Swagger `/api/docs`.

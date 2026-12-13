@@ -5,7 +5,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import swaggerUi from 'swagger-ui-express';
 import { corsOptions } from './config/cors';
-import { isProduction, isTest } from './config/env';
+import { env, isProduction, isTest } from './config/env';
 import { openApiDocument } from './docs/openapi';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { apiRouter } from './routes';
@@ -14,8 +14,8 @@ export function createApp(): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  // Render (and most PaaS) terminate TLS on a proxy in front of the container.
-  app.set('trust proxy', 1);
+  // Render terminates TLS on a proxy in front of the container (TRUST_PROXY=1 there).
+  app.set('trust proxy', env.TRUST_PROXY);
 
   // Product images under /static are embedded by the storefront from another origin.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
