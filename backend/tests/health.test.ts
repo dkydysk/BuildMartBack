@@ -24,6 +24,13 @@ describe('GET /api/health', () => {
     expect(res.body.error.status).toBe(404);
   });
 
+  it('answers malformed URLs and unstorable characters with 400, not 500', async () => {
+    expect((await request(app).get('/api/products/%E0')).status).toBe(400);
+    expect((await request(app).get('/api/promo-codes/%')).status).toBe(400);
+    expect((await request(app).get('/api/products?search=%00')).status).toBe(400);
+    expect((await request(app).get('/api/promo-codes/%00')).status).toBe(400);
+  });
+
   it('serves local product images', async () => {
     const res = await request(app).get('/static/products/paint.jpg');
 
