@@ -1,16 +1,43 @@
 import { env } from './config/env';
 import { createApp } from './app';
+import { AppDataSource } from './database/data-source';
+import { seedDatabase } from './database/seed';
 
-const app = createApp();
+async function bootstrap(): Promise<void> {
+  await AppDataSource.initialize();
+  const migrations = await AppDataSource.runMigrations();
+  if (migrations.length > 0) {
+    console.log(`Applied migrations: ${migrations.map((m) => m.name).join(', ')}`);
+  }
 
-const server = app.listen(env.PORT, () => {
-  console.log(`BuildMart API listening on port ${env.PORT}`);
-});
+  if (env.SEED_ON_START) {
+    const result = await seedDatabase(AppDataSource);
+    console.log('Seed:', result);
+  }
 
-function shutdown(signal: string): void {
-  console.log(`${signal} received, shutting down`);
-  server.close(() => process.exit(0));
+  const app = createApp();
+  const server = app.listen(env.PORT, () => {
+    console.log(`BuildMart API listening on port ${env.PORT}`);
+  });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`${signal} received, shutting down`);
+    server.close(async () => {
+      await AppDataSource.destroy().catch(() => undefined);
+      process.exit(0);
+    });
+    // Do not hang forever on keep-alive connections.
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+bootstrap().catch((error: unknown) => {
+  console.error('Failed to start BuildMart API:', error);
+  process.exit(1);
+});
