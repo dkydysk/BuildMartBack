@@ -12,7 +12,8 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
-    PUBLIC_URL: z.url().default('http://localhost:3000'),
+    // Render exposes the public URL of a web service as RENDER_EXTERNAL_URL.
+    PUBLIC_URL: z.url().default(process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:3000'),
 
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     DB_SSL: z.stringbool().default(false),
