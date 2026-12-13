@@ -10,6 +10,7 @@ const responses = {
   Unauthorized: errorResponse('Missing, invalid or expired token'),
   Forbidden: errorResponse('The user role is not allowed to perform this action'),
   NotFound: errorResponse('Resource not found'),
+  TooManyRequests: errorResponse('Rate limit exceeded for this client IP'),
   Conflict: errorResponse(
     'Conflict with the current state (duplicate email, not enough stock, concurrent modification — retry the request)',
   ),
@@ -26,7 +27,7 @@ const idParam = (description: string) => ({
 const productInputProperties = {
   title: { type: 'string', maxLength: 200, example: 'Concrete Mixer' },
   description: { type: 'string', maxLength: 5000, example: 'Portable electric concrete mixer, 140 liters.' },
-  price: { type: 'number', exclusiveMinimum: 0, example: 299.99 },
+  price: { type: 'number', minimum: 0.01, multipleOf: 0.01, example: 299.99 },
   rating: { type: 'number', minimum: 0, maximum: 5, example: 4.5 },
   images: {
     type: 'array',
@@ -59,7 +60,9 @@ export const openApiDocument = {
       'catalog with database-level search, filtering, sorting and pagination (cached in Redis), ' +
       'shopping cart and promo codes.\n\n' +
       'Demo admin (seed): `admin@buildmart.local` / password from `ADMIN_PASSWORD`. ' +
-      'Click **Authorize** and paste the token returned by `/api/auth/login`.',
+      'Click **Authorize** and paste the token returned by `/api/auth/login`.\n\n' +
+      'Every endpoint is rate limited per client IP (`API_RATE_LIMIT_MAX` per minute) and may answer 429; ' +
+      'login/registration and promo code checks have stricter limits.',
   },
   servers: [{ url: '/', description: 'This server' }],
   tags: [
@@ -110,6 +113,14 @@ export const openApiDocument = {
         properties: {
           email: { type: 'string', format: 'email', example: 'customer@example.com' },
           password: { type: 'string', minLength: 8, example: 'Customer123!' },
+        },
+      },
+      LoginRequest: {
+        type: 'object',
+        required: ['email', 'password'],
+        properties: {
+          email: { type: 'string', format: 'email', example: 'admin@buildmart.local' },
+          password: { type: 'string', minLength: 1, example: 'Admin12345!' },
         },
       },
       AuthResponse: {
@@ -241,7 +252,7 @@ export const openApiDocument = {
           201: { description: 'Registered; returns a JWT', content: json(ref('AuthResponse')) },
           400: { $ref: '#/components/responses/BadRequest' },
           409: { $ref: '#/components/responses/Conflict' },
-          429: errorResponse('Too many attempts'),
+          429: { $ref: '#/components/responses/TooManyRequests' },
         },
       },
     },
@@ -249,12 +260,12 @@ export const openApiDocument = {
       post: {
         tags: ['Auth'],
         summary: 'Log in and receive a JWT',
-        requestBody: { required: true, content: json(ref('Credentials')) },
+        requestBody: { required: true, content: json(ref('LoginRequest')) },
         responses: {
           200: { description: 'Authenticated', content: json(ref('AuthResponse')) },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
-          429: errorResponse('Too many attempts'),
+          429: { $ref: '#/components/responses/TooManyRequests' },
         },
       },
     },
@@ -348,6 +359,7 @@ export const openApiDocument = {
         summary: 'Get a product',
         responses: {
           200: { description: 'Product', content: json(ref('Product')) },
+          400: { $ref: '#/components/responses/BadRequest' },
           404: { $ref: '#/components/responses/NotFound' },
         },
       },
@@ -373,6 +385,7 @@ export const openApiDocument = {
         security: [{ bearerAuth: [] }],
         responses: {
           204: { description: 'Deleted' },
+          400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           404: { $ref: '#/components/responses/NotFound' },
@@ -453,6 +466,7 @@ export const openApiDocument = {
         security: [{ bearerAuth: [] }],
         responses: {
           200: { description: 'Updated cart', content: json(ref('Cart')) },
+          400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           404: { $ref: '#/components/responses/NotFound' },
         },
@@ -468,13 +482,14 @@ export const openApiDocument = {
           content: json({
             type: 'object',
             required: ['code'],
-            properties: { code: { type: 'string', example: 'SAVE10' } },
+            properties: { code: { type: 'string', maxLength: 50, example: 'SAVE10' } },
           }),
         },
         responses: {
           200: { description: 'Cart with the discount applied to the total', content: json(ref('Cart')) },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          429: { $ref: '#/components/responses/TooManyRequests' },
         },
       },
     },
@@ -493,7 +508,9 @@ export const openApiDocument = {
       get: {
         tags: ['Promo codes'],
         summary: 'Check whether a promo code is active',
-        parameters: [{ name: 'code', in: 'path', required: true, schema: { type: 'string', example: 'SAVE10' } }],
+        parameters: [
+          { name: 'code', in: 'path', required: true, schema: { type: 'string', maxLength: 50, example: 'SAVE10' } },
+        ],
         responses: {
           200: {
             description: 'Active promo code',
@@ -502,7 +519,9 @@ export const openApiDocument = {
               properties: { code: { type: 'string' }, discount_percentage: { type: 'integer' } },
             }),
           },
+          400: { $ref: '#/components/responses/BadRequest' },
           404: { $ref: '#/components/responses/NotFound' },
+          429: { $ref: '#/components/responses/TooManyRequests' },
         },
       },
     },
@@ -533,6 +552,7 @@ export const openApiDocument = {
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           413: errorResponse('File too large (max 5 MB)'),
+          502: errorResponse('Cloudinary rejected or failed the upload'),
           503: errorResponse('Cloudinary is not configured'),
         },
       },
