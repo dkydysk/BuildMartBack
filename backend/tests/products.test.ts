@@ -226,3 +226,39 @@ describe('admin product management', () => {
     expect((await request(app).get(`/api/products/${res.body.id}`)).body.price).toBe(10);
   });
 });
+
+describe('concurrent product writes', () => {
+  it('do not deadlock when products are linked to each other in parallel', async () => {
+    const make = (title: string) =>
+      request(app)
+        .post('/api/products')
+        .set(bearer(adminToken))
+        .send(newProduct({ title }))
+        .then((res) => res.body.id as number);
+    const a = await make('Linked A');
+    const b = await make('Linked B');
+
+    for (let i = 0; i < 5; i += 1) {
+      const results = await Promise.all([
+        request(app).patch(`/api/products/${a}`).set(bearer(adminToken)).send({ related_product_ids: [b] }),
+        request(app).patch(`/api/products/${b}`).set(bearer(adminToken)).send({ related_product_ids: [a] }),
+      ]);
+      expect(results.map((res) => res.status)).toEqual([200, 200]);
+    }
+  });
+
+  it('serialize an update and a delete of related products', async () => {
+    const a = (await request(app).post('/api/products').set(bearer(adminToken)).send(newProduct({ title: 'Keep' }))).body.id;
+    const b = (await request(app).post('/api/products').set(bearer(adminToken)).send(newProduct({ title: 'Drop' }))).body.id;
+
+    const [patch, del] = await Promise.all([
+      request(app).patch(`/api/products/${a}`).set(bearer(adminToken)).send({ related_product_ids: [b] }),
+      request(app).delete(`/api/products/${b}`).set(bearer(adminToken)),
+    ]);
+
+    expect(del.status).toBe(204);
+    // Either the update ran first (and the delete then removed the reference) or it saw b deleted.
+    expect([200, 400]).toContain(patch.status);
+    expect((await request(app).get(`/api/products/${a}`)).body.related_product_ids).toEqual([]);
+  });
+});
