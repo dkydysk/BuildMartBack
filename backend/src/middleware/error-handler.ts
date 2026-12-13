@@ -9,6 +9,8 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
 
 // PostgreSQL rejects text it cannot store, e.g. NUL (\u0000) characters in strings or JSON.
 const PG_INVALID_CHARACTER_CODES = new Set(['22021', '22P05']);
+// Deadlock / serialization failure: the request was valid, a concurrent one won.
+const PG_CONCURRENCY_CODES = new Set(['40P01', '40001']);
 
 interface ExposableError {
   status?: number;
@@ -26,11 +28,14 @@ function toHttpError(err: unknown): HttpError | null {
       : HttpError.badRequest(`Upload rejected: ${err.message}`);
   }
 
-  if (
-    err instanceof QueryFailedError &&
-    PG_INVALID_CHARACTER_CODES.has((err.driverError as { code?: string } | undefined)?.code ?? '')
-  ) {
-    return HttpError.badRequest('Request contains characters that cannot be stored');
+  if (err instanceof QueryFailedError) {
+    const code = (err.driverError as { code?: string } | undefined)?.code ?? '';
+    if (PG_INVALID_CHARACTER_CODES.has(code)) {
+      return HttpError.badRequest('Request contains characters that cannot be stored');
+    }
+    if (PG_CONCURRENCY_CODES.has(code)) {
+      return HttpError.conflict('The resource was modified concurrently, please retry');
+    }
   }
 
   // Client errors raised by body-parser / router (malformed JSON, payload too large,
