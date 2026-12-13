@@ -5,6 +5,9 @@ import { AppDataSource } from './database/data-source';
 import { seedDatabase } from './database/seed';
 
 async function bootstrap(): Promise<void> {
+  // The API also works without Redis (no caching), so a missing cache is not fatal.
+  if (!(await waitForRedis())) console.warn('Redis is not reachable yet; starting without cache');
+
   await AppDataSource.initialize();
   const migrations = await AppDataSource.runMigrations();
   if (migrations.length > 0) {
@@ -16,11 +19,12 @@ async function bootstrap(): Promise<void> {
     console.log('Seed:', result);
   }
 
-  // The API also works without Redis (no caching), so a missing cache is not fatal.
-  if (!(await waitForRedis())) console.warn('Redis is not reachable yet; starting without cache');
-
   const app = createApp();
-  const server = app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, (error?: Error) => {
+    if (error) {
+      console.error(`Cannot listen on port ${env.PORT}:`, error.message);
+      process.exit(1);
+    }
     console.log(`BuildMart API listening on port ${env.PORT}`);
   });
 
