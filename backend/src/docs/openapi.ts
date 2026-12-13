@@ -1,3 +1,4 @@
+import { MAX_LINE_QUANTITY } from '../modules/cart/cart.schemas';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, PRODUCT_SORT_FIELDS } from '../modules/products/products.schemas';
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
@@ -406,7 +407,7 @@ export const openApiDocument = {
             required: ['product_id'],
             properties: {
               product_id: { type: 'integer', example: 1 },
-              quantity: { type: 'integer', minimum: 1, maximum: 1000, default: 1 },
+              quantity: { type: 'integer', minimum: 1, maximum: MAX_LINE_QUANTITY, default: 1 },
             },
           }),
         },
@@ -430,7 +431,7 @@ export const openApiDocument = {
           content: json({
             type: 'object',
             required: ['quantity'],
-            properties: { quantity: { type: 'integer', minimum: 1, maximum: 1000 } },
+            properties: { quantity: { type: 'integer', minimum: 1, maximum: MAX_LINE_QUANTITY } },
           }),
         },
         responses: {

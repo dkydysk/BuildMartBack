@@ -6,7 +6,7 @@ import { Product } from '../../entities/product.entity';
 import { PromoCode } from '../../entities/promo-code.entity';
 import { HttpError } from '../../utils/http-error';
 import { type CartDto, toCartDto } from './cart.mapper';
-import type { AddCartItemInput } from './cart.schemas';
+import { type AddCartItemInput, MAX_LINE_QUANTITY } from './cart.schemas';
 
 /** Every user has exactly one cart; it is created lazily and race-free. */
 async function getOrCreateCartId(manager: EntityManager, userId: string): Promise<number> {
@@ -59,6 +59,9 @@ export async function addItem(userId: string, input: AddCartItemInput): Promise<
     )) as { quantity: number }[];
 
     // Throwing rolls the upsert back.
+    if (row.quantity > MAX_LINE_QUANTITY) {
+      throw HttpError.conflict(`A cart line can hold at most ${MAX_LINE_QUANTITY} units`);
+    }
     assertInStock(product, row.quantity);
     return loadCart(manager, cartId);
   });

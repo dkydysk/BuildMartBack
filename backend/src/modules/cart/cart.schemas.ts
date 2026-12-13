@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { idParam, MAX_INT } from '../../utils/id-param';
 
-const quantity = z.number().int().min(1).max(1000);
+/** Upper bound for the quantity of one cart line (stock is checked separately). */
+export const MAX_LINE_QUANTITY = 10_000;
+const quantity = z.number().int().min(1).max(MAX_LINE_QUANTITY);
 
 export const addCartItemSchema = z.object({
   product_id: z.number().int().positive().max(MAX_INT),
