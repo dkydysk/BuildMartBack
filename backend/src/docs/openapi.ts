@@ -27,7 +27,13 @@ const idParam = (description: string) => ({
 const productInputProperties = {
   title: { type: 'string', maxLength: 200, example: 'Concrete Mixer' },
   description: { type: 'string', maxLength: 5000, example: 'Portable electric concrete mixer, 140 liters.' },
-  price: { type: 'number', minimum: 0.01, multipleOf: 0.01, example: 299.99 },
+  price: {
+    type: 'number',
+    minimum: 0.01,
+    maximum: 99999999.99,
+    description: 'At most 2 decimal places; stored as NUMERIC(10,2)',
+    example: 299.99,
+  },
   rating: { type: 'number', minimum: 0, maximum: 5, example: 4.5 },
   images: {
     type: 'array',
@@ -62,7 +68,9 @@ export const openApiDocument = {
       'Demo admin (seed): `admin@buildmart.local` / password from `ADMIN_PASSWORD`. ' +
       'Click **Authorize** and paste the token returned by `/api/auth/login`.\n\n' +
       'Every endpoint is rate limited per client IP (`API_RATE_LIMIT_MAX` per minute) and may answer 429; ' +
-      'login/registration and promo code checks have stricter limits.',
+      'login/registration and promo code checks have stricter limits. ' +
+      'For any request with a JSON body: malformed JSON answers 400, bodies over 100 kB answer 413, ' +
+      'and a non-UTF-8 charset or unsupported Content-Encoding answers 415.',
   },
   servers: [{ url: '/', description: 'This server' }],
   tags: [
