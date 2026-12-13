@@ -2,7 +2,9 @@ import path from 'node:path';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import swaggerUi from 'swagger-ui-express';
 import { isProduction, isTest } from './config/env';
+import { openApiDocument } from './docs/openapi';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { apiRouter } from './routes';
 
@@ -19,8 +21,21 @@ export function createApp(): Express {
   if (!isTest) app.use(morgan(isProduction ? 'combined' : 'dev'));
 
   app.get('/', (_req, res) => {
-    res.json({ name: 'BuildMart API', health: '/api/health' });
+    res.json({ name: 'BuildMart API', docs: '/api/docs', health: '/api/health' });
   });
+
+  // Interactive documentation (Swagger UI) and the raw OpenAPI document.
+  app.get('/api/docs.json', (_req, res) => {
+    res.json(openApiDocument);
+  });
+  app.use(
+    '/api/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openApiDocument, {
+      customSiteTitle: 'BuildMart API docs',
+      swaggerOptions: { persistAuthorization: true },
+    }),
+  );
 
   // Local fallback for product images when Cloudinary is not configured.
   app.use('/static', express.static(path.resolve(__dirname, '../assets'), { maxAge: '7d' }));
