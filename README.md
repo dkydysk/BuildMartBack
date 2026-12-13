@@ -97,7 +97,7 @@ npm run dev                   # http://localhost:3000, перезапуск пр
 | `npm run typecheck` | проверка типов |
 | `npm test` | интеграционные тесты (нужны PostgreSQL и Redis, см. ниже) |
 | `npm run migration:run` / `migration:revert` | применить / откатить миграции |
-| `npm run migration:generate -- src/database/migrations/<Name>` | сгенерировать миграцию по изменениям сущностей |
+| `npm run migration:generate -- src/database/migrations/<Name>` | сгенерировать миграцию по изменениям сущностей (класс нужно добавить в массив `migrations` в `src/database/data-source.ts`; тест `migrations.test.ts` проверяет, что это сделано) |
 | `npm run seed` | заполнить БД (идемпотентно); `npm run seed -- --reset-products` пересоздаёт каталог |
 
 Тесты используют отдельную базу и отдельный номер базы Redis:
@@ -117,7 +117,7 @@ TEST_REDIS_URL=redis://localhost:6379/1 npm test
 |---|---|---|
 | `NODE_ENV` | `development` | `development` / `production` / `test`. В `production` обязательны стойкий `JWT_SECRET` (≥ 32 символов) и сложный `ADMIN_PASSWORD` (≥ 12 символов, 3 из 4 классов: строчные, прописные, цифры, спецсимволы) |
 | `PORT` | `3000` | порт HTTP-сервера (Render задаёт сам) |
-| `APP_PORT` | `3000` | порт API на хосте в docker compose |
+| `APP_PORT` | `3000` | порт API на хосте в docker compose (витрина при локальном запуске обращается к порту 3000, поэтому меняйте его, только если не используете витрину) |
 | `PUBLIC_URL` | `RENDER_EXTERNAL_URL` или `http://localhost:3000` | публичный адрес API (для локально раздаваемых картинок) |
 | `CORS_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | origin'ы, которым разрешены запросы из браузера (через запятую, `*` — любые) |
 | `FRONTEND_PORT` | `5500` | порт витрины на хосте в docker compose |
@@ -259,8 +259,9 @@ UNIQUE, FK) заданы на уровне БД.
 Витрина прошлого семестра (`frontend/`) не изменялась визуально: разметка, стили и скрипты страниц
 остались прежними. Заменён только слой данных `frontend/scripts/apiService.js`: он обращается к
 публичному API и приводит ответы к формату, который ожидают страницы. Адрес API определяется
-автоматически: `http://localhost:3000` при локальном запуске, иначе `PRODUCTION_API_URL` в этом
-файле (или `window.BUILDMART_API_URL`, если он задан).
+автоматически: порт 3000 того же хоста при локальном запуске, иначе `PRODUCTION_API_URL` в этом
+файле (или `window.BUILDMART_API_URL`, если он задан). Локальный адрес строится от хоста страницы,
+поэтому витрину из docker compose можно открыть и с телефона в той же сети (`http://<IP-компьютера>:5500`).
 
 Корзина витрины остаётся гостевой (в `localStorage`), так как в интерфейсе нет экранов входа;
 товары, цены и проверка промокода берутся из API. Серверная корзина пользователя доступна через
