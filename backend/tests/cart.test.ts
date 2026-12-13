@@ -186,6 +186,12 @@ describe('GET /api/promo-codes/:code', () => {
     expect(res.body).toEqual({ code: 'SAVE10', discount_percentage: 10 });
   });
 
+  it('is rate limited to prevent enumerating codes', async () => {
+    const res = await request(app).get('/api/promo-codes/SAVE10');
+
+    expect(res.headers['ratelimit-policy']).toBeDefined();
+  });
+
   it('returns 404 for unknown or inactive codes', async () => {
     expect((await request(app).get('/api/promo-codes/NOPE')).status).toBe(404);
     expect((await request(app).get('/api/promo-codes/WELCOME5')).status).toBe(404);
