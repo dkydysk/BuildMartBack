@@ -2,6 +2,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { getRedis } from '../src/cache/redis';
+import { AppDataSource } from '../src/database/data-source';
+import { seedDatabase } from '../src/database/seed';
 import { bearer, loginAdmin } from './helpers/auth';
 import { closeDatabase, resetDatabase } from './helpers/db';
 
@@ -85,6 +87,16 @@ describe('catalog caching (Redis)', () => {
     expect(afterDelete.headers['x-cache']).toBe('MISS');
     expect(afterDelete.body.items).toHaveLength(0);
     expect((await request(app).get(`/api/products/${id}`)).status).toBe(404);
+  });
+
+  it('drops cached pages when the catalog is re-seeded', async () => {
+    await request(app).get('/api/products');
+    expect(await catalogPageKeys()).not.toHaveLength(0);
+
+    await seedDatabase(AppDataSource, { resetProducts: true });
+
+    expect(await catalogPageKeys()).toHaveLength(0);
+    expect((await request(app).get('/api/products')).headers['x-cache']).toBe('MISS');
   });
 
   it('caches the categories list too', async () => {
