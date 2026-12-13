@@ -55,3 +55,24 @@ export async function cached<T>(resource: string, loader: () => Promise<T>): Pro
   }
   return { value, cache: 'MISS' };
 }
+
+/**
+ * Drops every cached catalog page. Called after any product create / update / delete so
+ * clients immediately see fresh data.
+ */
+export async function invalidateCatalogCache(): Promise<void> {
+  if (!isRedisReady()) return;
+  try {
+    const redis = getRedis();
+    await redis.incr(VERSION_KEY);
+
+    let cursor = '0';
+    do {
+      const [next, keys] = await redis.scan(cursor, 'MATCH', `${PAGES_PREFIX}:*`, 'COUNT', 200);
+      cursor = next;
+      if (keys.length > 0) await redis.unlink(...keys);
+    } while (cursor !== '0');
+  } catch (error) {
+    console.warn('Catalog cache invalidation failed:', (error as Error).message);
+  }
+}

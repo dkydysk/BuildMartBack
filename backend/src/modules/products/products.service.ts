@@ -1,4 +1,5 @@
 import { In, type EntityManager } from 'typeorm';
+import { invalidateCatalogCache } from '../../cache/catalog-cache';
 import { AppDataSource } from '../../database/data-source';
 import { CartItem } from '../../entities/cart-item.entity';
 import { Product } from '../../entities/product.entity';
@@ -113,7 +114,7 @@ async function assertRelatedProductsExist(manager: EntityManager, ids: number[],
 }
 
 export async function createProduct(input: CreateProductInput): Promise<ProductDto> {
-  return AppDataSource.transaction(async (manager) => {
+  const created = await AppDataSource.transaction(async (manager) => {
     const relatedProductIds = await assertRelatedProductsExist(manager, input.related_product_ids);
     const repository = manager.getRepository(Product);
     const product = await repository.save(
@@ -132,10 +133,12 @@ export async function createProduct(input: CreateProductInput): Promise<ProductD
     );
     return toProductDto(product);
   });
+  await invalidateCatalogCache();
+  return created;
 }
 
 export async function updateProduct(id: number, input: UpdateProductInput): Promise<ProductDto> {
-  return AppDataSource.transaction(async (manager) => {
+  const updated = await AppDataSource.transaction(async (manager) => {
     const repository = manager.getRepository(Product);
     const product = await repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
     if (!product) throw HttpError.notFound('Product not found');
@@ -155,12 +158,14 @@ export async function updateProduct(id: number, input: UpdateProductInput): Prom
 
     return toProductDto(await repository.save(product));
   });
+  await invalidateCatalogCache();
+  return updated;
 }
 
 /**
  * Soft delete: the row is kept for history (deleted_at is set) and disappears from the catalog.
  * References are cleaned up in the same transaction: the product is removed from every cart
- * and from other products' related lists.
+ * and from other products' related lists. Cached catalog pages are dropped afterwards.
  */
 export async function deleteProduct(id: number): Promise<void> {
   await AppDataSource.transaction(async (manager) => {
@@ -175,4 +180,5 @@ export async function deleteProduct(id: number): Promise<void> {
     );
     await repository.softDelete(id);
   });
+  await invalidateCatalogCache();
 }
