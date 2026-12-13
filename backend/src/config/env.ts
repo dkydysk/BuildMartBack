@@ -2,8 +2,11 @@ import { config as loadDotenv } from 'dotenv';
 import { z } from 'zod';
 
 // Local runs read backend/.env or the repository-level .env (shared with docker compose).
-// In containers and on Render the variables come from the environment itself.
-loadDotenv({ path: ['.env', '../.env'], quiet: true });
+// In containers and on Render the variables come from the environment itself. Tests never
+// read .env files so a developer's local credentials (e.g. Cloudinary) cannot leak into them.
+if (process.env.NODE_ENV !== 'test') {
+  loadDotenv({ path: ['.env', '../.env'], quiet: true });
+}
 
 const DEV_JWT_SECRET = 'dev-only-insecure-jwt-secret-change-me';
 const DEV_ADMIN_PASSWORD = 'Admin12345!';
