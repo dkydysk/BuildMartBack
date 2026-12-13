@@ -1,0 +1,7 @@
+// Runs before every test file, before the application modules are imported.
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_URL =
+  process.env.TEST_DATABASE_URL ?? 'postgres://buildmart:buildmart@localhost:5432/buildmart_test';
+process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/1';
+process.env.JWT_SECRET = 'test-jwt-secret-with-enough-length';
+process.env.SEED_ON_START = 'false';
