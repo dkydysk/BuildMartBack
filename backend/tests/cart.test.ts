@@ -94,6 +94,32 @@ describe('cart', () => {
     await request(app).delete(`/api/cart/items/${item.id}`).set(bearer(token)).expect(200);
   });
 
+  it('caps a cart line at 10000 units for both add and update', async () => {
+    const bulk = await request(app)
+      .post('/api/products')
+      .set(bearer(adminToken))
+      .send({
+        title: 'Gravel (kg)',
+        description: 'Bulk gravel sold by the kilogram',
+        price: 0.05,
+        images: ['https://example.com/g1.jpg', 'https://example.com/g2.jpg', 'https://example.com/g3.jpg'],
+        stock_quantity: 50000,
+        category: 'Aggregates',
+      })
+      .expect(201);
+
+    await request(app).post('/api/cart/items').set(bearer(token)).send({ product_id: bulk.body.id, quantity: 10000 }).expect(201);
+    const over = await request(app).post('/api/cart/items').set(bearer(token)).send({ product_id: bulk.body.id, quantity: 1 });
+    expect(over.status).toBe(409);
+
+    const cart = await request(app).get('/api/cart').set(bearer(token));
+    const line = cart.body.items.find((i: { product_id: number }) => i.product_id === bulk.body.id);
+    expect(line.quantity).toBe(10000);
+    expect((await request(app).patch(`/api/cart/items/${line.id}`).set(bearer(token)).send({ quantity: 10001 })).status).toBe(400);
+
+    await request(app).delete(`/api/cart/items/${line.id}`).set(bearer(token)).expect(200);
+  });
+
   it('validates input and unknown products', async () => {
     expect((await request(app).post('/api/cart/items').set(bearer(token)).send({ product_id: 999999 })).status).toBe(404);
     expect((await request(app).post('/api/cart/items').set(bearer(token)).send({ product_id: 'x' })).status).toBe(400);

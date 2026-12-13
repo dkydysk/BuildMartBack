@@ -57,7 +57,10 @@ const productFields = {
     .number()
     .positive()
     .max(99_999_999.99)
-    .refine(hasAtMostTwoDecimals, 'Price must have at most 2 decimal places'),
+    .refine(hasAtMostTwoDecimals, 'Price must have at most 2 decimal places')
+    // Store and return exactly what NUMERIC(10,2) holds (10.000000001 -> 10).
+    .transform((value) => Math.round(value * 100) / 100)
+    .refine((value) => value >= 0.01, 'Price must be at least 0.01'),
   rating: z.number().min(0).max(5),
   images: z
     .array(z.url({ protocol: /^https?$/ }).max(2048))

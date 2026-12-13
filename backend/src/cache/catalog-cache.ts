@@ -56,12 +56,28 @@ export async function cached<T>(resource: string, loader: () => Promise<T>): Pro
   return { value, cache: 'MISS' };
 }
 
+let invalidationPending = false;
+
+/** Redis is (re)connecting: drop the cache as soon as it is reachable again. */
+function invalidateOnReconnect(): void {
+  if (invalidationPending) return;
+  invalidationPending = true;
+  console.warn('Redis is unavailable: the catalog cache will be invalidated once it reconnects');
+  getRedis().once('ready', () => {
+    invalidationPending = false;
+    void invalidateCatalogCache();
+  });
+}
+
 /**
- * Drops every cached catalog page. Called after any product create / update / delete so
- * clients immediately see fresh data.
+ * Drops every cached catalog page. Called after any product create / update / delete (and
+ * after seeding the catalog) so clients immediately see fresh data.
  */
 export async function invalidateCatalogCache(): Promise<void> {
-  if (!isRedisReady()) return;
+  if (!isRedisReady()) {
+    invalidateOnReconnect();
+    return;
+  }
   try {
     const redis = getRedis();
     await redis.incr(VERSION_KEY);
@@ -74,5 +90,6 @@ export async function invalidateCatalogCache(): Promise<void> {
     } while (cursor !== '0');
   } catch (error) {
     console.warn('Catalog cache invalidation failed:', (error as Error).message);
+    if (!isRedisReady()) invalidateOnReconnect();
   }
 }

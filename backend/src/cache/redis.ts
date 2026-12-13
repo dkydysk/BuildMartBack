@@ -14,6 +14,8 @@ export function getRedis(): Redis {
       enableOfflineQueue: false,
       maxRetriesPerRequest: 1,
       connectTimeout: 5_000,
+      // A stalled (not refused) connection must not hang requests: fall back to the database.
+      commandTimeout: 500,
       retryStrategy: (attempt) => Math.min(attempt * 500, 5_000),
     });
     client.on('error', (error: Error) => {

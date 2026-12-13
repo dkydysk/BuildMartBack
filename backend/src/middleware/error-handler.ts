@@ -1,10 +1,14 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { MulterError } from 'multer';
+import { QueryFailedError } from 'typeorm';
 import { HttpError } from '../utils/http-error';
 
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(HttpError.notFound(`Route ${req.method} ${req.path} not found`));
 };
+
+// PostgreSQL rejects text it cannot store, e.g. NUL (\u0000) characters in strings or JSON.
+const PG_INVALID_CHARACTER_CODES = new Set(['22021', '22P05']);
 
 interface ExposableError {
   status?: number;
@@ -22,11 +26,19 @@ function toHttpError(err: unknown): HttpError | null {
       : HttpError.badRequest(`Upload rejected: ${err.message}`);
   }
 
-  // Errors created by body-parser / http-errors (malformed JSON, payload too large, ...)
+  if (
+    err instanceof QueryFailedError &&
+    PG_INVALID_CHARACTER_CODES.has((err.driverError as { code?: string } | undefined)?.code ?? '')
+  ) {
+    return HttpError.badRequest('Request contains characters that cannot be stored');
+  }
+
+  // Client errors raised by body-parser / router (malformed JSON, payload too large,
+  // undecodable %-escapes in the URL, ...). Only messages marked as safe are exposed.
   const candidate = err as ExposableError;
   const status = candidate?.status ?? candidate?.statusCode;
-  if (typeof status === 'number' && status >= 400 && status < 500 && candidate.expose) {
-    return new HttpError(status, candidate.message ?? 'Bad request');
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    return new HttpError(status, candidate.expose && candidate.message ? candidate.message : 'Malformed request');
   }
 
   return null;

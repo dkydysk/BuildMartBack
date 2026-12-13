@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import type { DataSource } from 'typeorm';
+import { invalidateCatalogCache } from '../cache/catalog-cache';
 import { env } from '../config/env';
 import { Product } from '../entities/product.entity';
 import { PromoCode } from '../entities/promo-code.entity';
@@ -40,7 +41,7 @@ export async function seedDatabase(dataSource: DataSource, options: SeedOptions 
 
   const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, env.BCRYPT_SALT_ROUNDS);
 
-  return dataSource.transaction(async (manager) => {
+  const result = await dataSource.transaction(async (manager) => {
     await manager.query('SELECT pg_advisory_xact_lock($1)', [SEED_LOCK_KEY]);
 
     const result: SeedResult = { adminCreated: false, promoCodesCreated: 0, productsCreated: 0 };
@@ -100,4 +101,8 @@ export async function seedDatabase(dataSource: DataSource, options: SeedOptions 
     result.productsCreated = created.length;
     return result;
   });
+
+  // A re-created catalog reuses ids: cached pages from before must not be served.
+  if (result.productsCreated > 0) await invalidateCatalogCache();
+  return result;
 }

@@ -31,6 +31,11 @@ describe('environment validation', () => {
     expect(failingPaths({ ...production, ADMIN_PASSWORD: 'password1234' })).toEqual(['ADMIN_PASSWORD']);
   });
 
+  it('treats a unit-less JWT_EXPIRES_IN as seconds', () => {
+    expect(envSchema.parse({ ...base, JWT_EXPIRES_IN: '3600' }).JWT_EXPIRES_IN).toBe('3600s');
+    expect(envSchema.parse({ ...base, JWT_EXPIRES_IN: '12h' }).JWT_EXPIRES_IN).toBe('12h');
+  });
+
   it('parses TRUST_PROXY', () => {
     expect(envSchema.parse({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
     expect(envSchema.parse({ ...base, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
