@@ -1,8 +1,10 @@
 import path from 'node:path';
+import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import swaggerUi from 'swagger-ui-express';
+import { corsOptions } from './config/cors';
 import { isProduction, isTest } from './config/env';
 import { openApiDocument } from './docs/openapi';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
@@ -17,6 +19,8 @@ export function createApp(): Express {
 
   // Product images under /static are embedded by the storefront from another origin.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  // The storefront is hosted on another origin and calls the API from the browser.
+  app.use(cors(corsOptions));
   app.use(express.json({ limit: '100kb' }));
   if (!isTest) app.use(morgan(isProduction ? 'combined' : 'dev'));
 
