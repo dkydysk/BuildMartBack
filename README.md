@@ -289,7 +289,9 @@ CORS: разрешённые origin'ы задаются в `CORS_ORIGINS`; ра�
 
 ### 3. Бэкенд и витрина — Render
 
-1. Загрузить репозиторий на GitHub.
+1. Загрузить репозиторий на GitHub со всеми ветками и тегами (`git push origin --all && git push origin --tags`).
+   Render собирает ветку `main`, поэтому в ней должен быть актуальный релиз (по Git Flow
+   `release/X.Y.Z` → `main`, см. ниже).
 2. На https://render.com: **New → Blueprint**, выбрать репозиторий. Render прочитает
    [`render.yaml`](render.yaml) и создаст:
    - `buildmart-api` — web service из `backend/Dockerfile`;
