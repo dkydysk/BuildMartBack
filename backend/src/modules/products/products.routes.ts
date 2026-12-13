@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { cached, canonicalQueryString } from '../../cache/catalog-cache';
 import { authenticate, authorize } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import {
@@ -16,16 +17,22 @@ const adminOnly = [authenticate, authorize('admin')];
 // The catalog is public: guests and customers can browse, search and filter.
 productsRouter.get('/', async (req, res) => {
   const query = validate(listProductsQuerySchema, req.query);
-  res.json(await productsService.listProducts(query));
+  // Cache key is derived from the normalized query string.
+  const { value, cache } = await cached(`products?${canonicalQueryString(query)}`, () =>
+    productsService.listProducts(query),
+  );
+  res.set('X-Cache', cache).json(value);
 });
 
 productsRouter.get('/categories', async (_req, res) => {
-  res.json(await productsService.listCategories());
+  const { value, cache } = await cached('products/categories', () => productsService.listCategories());
+  res.set('X-Cache', cache).json(value);
 });
 
 productsRouter.get('/:id', async (req, res) => {
   const { id } = validate(productIdParamsSchema, req.params);
-  res.json(await productsService.getProduct(id));
+  const { value, cache } = await cached(`products/${id}`, () => productsService.getProduct(id));
+  res.set('X-Cache', cache).json(value);
 });
 
 productsRouter.post('/', ...adminOnly, async (req, res) => {
