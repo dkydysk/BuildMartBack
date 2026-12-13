@@ -216,21 +216,24 @@ export async function getCart(cartData) {
 
     const productQuantity = {};
     const products = [];
-    const missing = [];
+    const invalid = [];
     results.forEach((result, index) => {
         const id = ids[index];
-        if (result.product) {
-            productQuantity[id] = quantities[id];
+        const quantity = quantities[id];
+        // A cleared or negative quantity field on the product page can store 0, -1 or null.
+        const validQuantity = Number.isInteger(quantity) && quantity > 0;
+        if (result.product && validQuantity) {
+            productQuantity[id] = quantity;
             products.push(result.product);
-        } else if (result.missing) {
-            missing.push(id);
+        } else if (result.missing || (result.product && !validQuantity)) {
+            invalid.push(id);
         }
     });
 
-    // Products deleted from the catalog disappear from the stored cart too,
-    // so the cart badge stays in sync on every page.
-    if (missing.length > 0) {
-        forgetStoredCartItems(missing);
+    // Products deleted from the catalog (or stored with an unusable quantity) disappear
+    // from the stored cart too, so the cart badge stays in sync on every page.
+    if (invalid.length > 0) {
+        forgetStoredCartItems(invalid);
     }
     return { productQuantity, products };
 }
