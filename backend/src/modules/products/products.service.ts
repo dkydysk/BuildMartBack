@@ -1,4 +1,4 @@
-import { In, type EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { invalidateCatalogCache } from '../../cache/catalog-cache';
 import { AppDataSource } from '../../database/data-source';
 import { CartItem } from '../../entities/cart-item.entity';
@@ -95,32 +95,43 @@ export async function listCategories(): Promise<CategoryDto[]> {
   return rows.map((row) => ({ name: row.name, product_count: Number(row.product_count), image: row.image ?? null }));
 }
 
-async function assertRelatedProductsExist(manager: EntityManager, ids: number[], selfId?: number): Promise<number[]> {
+/**
+ * Row-locks the given (non-deleted) products in ascending id order and returns the ids that
+ * exist. Every catalog write locks the rows it touches up front through this helper, so
+ * concurrent writers always queue in the same order and cannot deadlock each other.
+ */
+async function lockProducts(manager: EntityManager, ids: number[]): Promise<Set<number>> {
+  if (ids.length === 0) return new Set();
+  const rows = (await manager.query(
+    'SELECT "id" FROM "products" WHERE "id" = ANY($1::int[]) AND "deleted_at" IS NULL ORDER BY "id" FOR NO KEY UPDATE',
+    [ids],
+  )) as { id: number }[];
+  return new Set(rows.map((row) => row.id));
+}
+
+function normalizeRelatedIds(ids: number[], selfId?: number): number[] {
   const unique = [...new Set(ids)];
   if (selfId !== undefined && unique.includes(selfId)) {
     throw HttpError.badRequest('A product cannot be related to itself', [
       { path: 'related_product_ids', message: 'Must not contain the product itself' },
     ]);
   }
-  if (unique.length === 0) return unique;
+  return unique;
+}
 
-  // FOR SHARE: a related product cannot be deleted until this transaction commits.
-  const found = await manager.getRepository(Product).find({
-    select: { id: true },
-    where: { id: In(unique) },
-    lock: { mode: 'pessimistic_read' },
-  });
-  if (found.length !== unique.length) {
+function assertAllLocked(relatedIds: number[], locked: Set<number>): void {
+  if (relatedIds.some((relatedId) => !locked.has(relatedId))) {
     throw HttpError.badRequest('Some related products do not exist', [
       { path: 'related_product_ids', message: 'Must reference existing products' },
     ]);
   }
-  return unique;
 }
 
 export async function createProduct(input: CreateProductInput): Promise<ProductDto> {
   const created = await AppDataSource.transaction(async (manager) => {
-    const relatedProductIds = await assertRelatedProductsExist(manager, input.related_product_ids);
+    // Related products stay locked until commit: they cannot be deleted in the meantime.
+    const relatedProductIds = normalizeRelatedIds(input.related_product_ids);
+    assertAllLocked(relatedProductIds, await lockProducts(manager, relatedProductIds));
     const repository = manager.getRepository(Product);
     const product = await repository.save(
       repository.create({
@@ -144,9 +155,14 @@ export async function createProduct(input: CreateProductInput): Promise<ProductD
 
 export async function updateProduct(id: number, input: UpdateProductInput): Promise<ProductDto> {
   const updated = await AppDataSource.transaction(async (manager) => {
+    const relatedIds =
+      input.related_product_ids !== undefined ? normalizeRelatedIds(input.related_product_ids, id) : [];
+    const locked = await lockProducts(manager, [id, ...relatedIds]);
+    if (!locked.has(id)) throw HttpError.notFound('Product not found');
+    assertAllLocked(relatedIds, locked);
+
     const repository = manager.getRepository(Product);
-    const product = await repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
-    if (!product) throw HttpError.notFound('Product not found');
+    const product = await repository.findOneByOrFail({ id });
 
     if (input.title !== undefined) product.title = input.title;
     if (input.description !== undefined) product.description = input.description;
@@ -157,9 +173,7 @@ export async function updateProduct(id: number, input: UpdateProductInput): Prom
     if (input.category !== undefined) product.category = input.category;
     if (input.discount !== undefined) product.discount = input.discount;
     if (input.specifications !== undefined) product.specifications = input.specifications;
-    if (input.related_product_ids !== undefined) {
-      product.relatedProductIds = await assertRelatedProductsExist(manager, input.related_product_ids, id);
-    }
+    if (input.related_product_ids !== undefined) product.relatedProductIds = relatedIds;
 
     return toProductDto(await repository.save(product));
   });
@@ -174,10 +188,15 @@ export async function updateProduct(id: number, input: UpdateProductInput): Prom
  */
 export async function deleteProduct(id: number): Promise<void> {
   await AppDataSource.transaction(async (manager) => {
-    const repository = manager.getRepository(Product);
-    const product = await repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
-    if (!product) throw HttpError.notFound('Product not found');
+    // Lock the product together with every product that lists it as related (ascending ids).
+    const referencing = (await manager.query(
+      'SELECT "id" FROM "products" WHERE $1 = ANY("related_product_ids") AND "deleted_at" IS NULL',
+      [id],
+    )) as { id: number }[];
+    const locked = await lockProducts(manager, [id, ...referencing.map((row) => row.id)]);
+    if (!locked.has(id)) throw HttpError.notFound('Product not found');
 
+    const repository = manager.getRepository(Product);
     await manager.getRepository(CartItem).delete({ productId: id });
     await manager.query(
       'UPDATE "products" SET "related_product_ids" = array_remove("related_product_ids", $1) WHERE $1 = ANY("related_product_ids")',
