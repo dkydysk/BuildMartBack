@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { MulterError } from 'multer';
 import { HttpError } from '../utils/http-error';
 
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
@@ -14,6 +15,12 @@ interface ExposableError {
 
 function toHttpError(err: unknown): HttpError | null {
   if (err instanceof HttpError) return err;
+
+  if (err instanceof MulterError) {
+    return err.code === 'LIMIT_FILE_SIZE'
+      ? new HttpError(413, 'File is too large')
+      : HttpError.badRequest(`Upload rejected: ${err.message}`);
+  }
 
   // Errors created by body-parser / http-errors (malformed JSON, payload too large, ...)
   const candidate = err as ExposableError;

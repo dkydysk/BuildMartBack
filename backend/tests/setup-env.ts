@@ -7,3 +7,5 @@ process.env.JWT_SECRET = 'test-jwt-secret-with-enough-length';
 process.env.SEED_ON_START = 'false';
 process.env.AUTH_RATE_LIMIT_MAX = '10000';
 process.env.BCRYPT_SALT_ROUNDS = '4';
+// Tests that need Cloudinary configure (and mock) it explicitly.
+for (const key of ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) delete process.env[key];
