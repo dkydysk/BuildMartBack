@@ -1,11 +1,11 @@
 import { z } from 'zod';
+import { idParam, MAX_INT } from '../../utils/id-param';
 
 export const PRODUCT_SORT_FIELDS = ['price', 'title', 'rating', 'created_at'] as const;
 export const SORT_ORDERS = ['asc', 'desc'] as const;
 export const MAX_PAGE_SIZE = 100;
 export const DEFAULT_PAGE_SIZE = 12;
 
-const MAX_INT = 2_147_483_647;
 
 /** `?search=&min_price=` from HTML forms: treat empty parameters as absent. */
 function dropEmptyStrings(value: unknown): unknown {
@@ -46,9 +46,7 @@ export const listProductsQuerySchema = z.preprocess(
 
 export type ListProductsQuery = z.output<typeof listProductsQuerySchema>;
 
-export const productIdParamsSchema = z.object({
-  id: z.coerce.number().int().positive().max(MAX_INT),
-});
+export const productIdParamsSchema = z.object({ id: idParam });
 
 const hasAtMostTwoDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
 

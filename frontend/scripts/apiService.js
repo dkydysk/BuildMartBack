@@ -2,9 +2,26 @@
 // into the shapes the page scripts already use, so the pages themselves stay unchanged.
 
 const PRODUCTION_API_URL = "https://buildmart-api.onrender.com";
-const isLocalHost = ["localhost", "127.0.0.1", ""].includes(window.location.hostname);
+const LOCAL_API_PORT = 3000;
+// localhost, loopback and private network addresses (opening the dev storefront from a phone)
+const LOCAL_HOST_PATTERN = /^(localhost|\[::1\]|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})?$/;
 
-export const url = window.BUILDMART_API_URL || (isLocalHost ? "http://localhost:3000" : PRODUCTION_API_URL);
+function resolveApiUrl() {
+    if (window.BUILDMART_API_URL) {
+        return window.BUILDMART_API_URL;
+    }
+    const { protocol, hostname } = window.location;
+    if (LOCAL_HOST_PATTERN.test(hostname)) {
+        // Local development: the API runs on the same machine as the storefront.
+        return `${protocol === "https:" ? "https:" : "http:"}//${hostname || "localhost"}:${LOCAL_API_PORT}`;
+    }
+    return PRODUCTION_API_URL;
+}
+
+export const url = resolveApiUrl();
+
+// Product ids are positive integers; anything else ("01", "abc") cannot match a product.
+const PRODUCT_ID_PATTERN = /^[1-9]\d*$/;
 
 const SORT_OPTIONS = {
     name_asc: { sort_by: "title", order: "asc" },
@@ -99,17 +116,24 @@ export async function getAll(page, size, sort) {
     }
 }
 
-export async function getById(id) {
-    if (!id) {
-        return null;
+// Resolves to { product }, { missing: true } when the product does not exist,
+// or { error } when the API could not be reached.
+async function loadProduct(id) {
+    if (!PRODUCT_ID_PATTERN.test(String(id ?? ""))) {
+        return { missing: true };
     }
     try {
-        const product = await request(`/api/products/${encodeURIComponent(id)}`);
-        return product ? toProduct(product) : null;
+        const product = await request(`/api/products/${id}`);
+        return product ? { product: toProduct(product) } : { missing: true };
     } catch (error) {
         console.error("API Request Failed:", error);
-        return null;
+        return { error };
     }
+}
+
+export async function getById(id) {
+    const result = await loadProduct(id);
+    return result.product || null;
 }
 
 export async function getAllCategories() {
@@ -173,14 +197,40 @@ export async function getByCode(code) {
     }
 }
 
+function forgetStoredCartItems(ids) {
+    try {
+        const stored = JSON.parse(localStorage.getItem("cart")) || {};
+        ids.forEach(id => delete stored[id]);
+        localStorage.setItem("cart", JSON.stringify(stored));
+    } catch (error) {
+        console.error("Could not update the stored cart:", error);
+    }
+}
+
 // The storefront keeps the guest cart in localStorage ({ productId: quantity });
 // product details and prices always come from the API.
 export async function getCart(cartData) {
     const quantities = cartData || {};
-    const products = (await Promise.all(Object.keys(quantities).map(id => getById(id)))).filter(Boolean);
+    const ids = Object.keys(quantities);
+    const results = await Promise.all(ids.map(id => loadProduct(id)));
+
     const productQuantity = {};
-    products.forEach(product => {
-        productQuantity[product.id] = quantities[product.id];
+    const products = [];
+    const missing = [];
+    results.forEach((result, index) => {
+        const id = ids[index];
+        if (result.product) {
+            productQuantity[id] = quantities[id];
+            products.push(result.product);
+        } else if (result.missing) {
+            missing.push(id);
+        }
     });
+
+    // Products deleted from the catalog disappear from the stored cart too,
+    // so the cart badge stays in sync on every page.
+    if (missing.length > 0) {
+        forgetStoredCartItems(missing);
+    }
     return { productQuantity, products };
 }
