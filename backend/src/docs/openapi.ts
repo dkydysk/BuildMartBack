@@ -10,7 +10,9 @@ const responses = {
   Unauthorized: errorResponse('Missing, invalid or expired token'),
   Forbidden: errorResponse('The user role is not allowed to perform this action'),
   NotFound: errorResponse('Resource not found'),
-  Conflict: errorResponse('Conflict with the current state (duplicate, not enough stock)'),
+  Conflict: errorResponse(
+    'Conflict with the current state (duplicate email, not enough stock, concurrent modification — retry the request)',
+  ),
 };
 
 const idParam = (description: string) => ({
@@ -328,6 +330,7 @@ export const openApiDocument = {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
+          409: { $ref: '#/components/responses/Conflict' },
         },
       },
     },
@@ -359,6 +362,7 @@ export const openApiDocument = {
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           404: { $ref: '#/components/responses/NotFound' },
+          409: { $ref: '#/components/responses/Conflict' },
         },
       },
       delete: {
@@ -372,6 +376,7 @@ export const openApiDocument = {
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           404: { $ref: '#/components/responses/NotFound' },
+          409: { $ref: '#/components/responses/Conflict' },
         },
       },
     },
