@@ -1,8 +1,10 @@
+import { In, type EntityManager } from 'typeorm';
 import { AppDataSource } from '../../database/data-source';
+import { CartItem } from '../../entities/cart-item.entity';
 import { Product } from '../../entities/product.entity';
 import { HttpError } from '../../utils/http-error';
 import { type ProductDto, toProductDto } from './products.mapper';
-import type { ListProductsQuery } from './products.schemas';
+import type { CreateProductInput, ListProductsQuery, UpdateProductInput } from './products.schemas';
 
 export interface PaginatedProducts {
   items: ProductDto[];
@@ -90,4 +92,87 @@ export async function listCategories(): Promise<CategoryDto[]> {
     .getRawMany<CategoryDto>();
 
   return rows.map((row) => ({ name: row.name, product_count: Number(row.product_count), image: row.image ?? null }));
+}
+
+async function assertRelatedProductsExist(manager: EntityManager, ids: number[], selfId?: number): Promise<number[]> {
+  const unique = [...new Set(ids)];
+  if (selfId !== undefined && unique.includes(selfId)) {
+    throw HttpError.badRequest('A product cannot be related to itself', [
+      { path: 'related_product_ids', message: 'Must not contain the product itself' },
+    ]);
+  }
+  if (unique.length === 0) return unique;
+
+  const found = await manager.getRepository(Product).countBy({ id: In(unique) });
+  if (found !== unique.length) {
+    throw HttpError.badRequest('Some related products do not exist', [
+      { path: 'related_product_ids', message: 'Must reference existing products' },
+    ]);
+  }
+  return unique;
+}
+
+export async function createProduct(input: CreateProductInput): Promise<ProductDto> {
+  return AppDataSource.transaction(async (manager) => {
+    const relatedProductIds = await assertRelatedProductsExist(manager, input.related_product_ids);
+    const repository = manager.getRepository(Product);
+    const product = await repository.save(
+      repository.create({
+        title: input.title,
+        description: input.description,
+        price: input.price,
+        rating: input.rating,
+        images: input.images,
+        stockQuantity: input.stock_quantity,
+        category: input.category,
+        discount: input.discount,
+        specifications: input.specifications,
+        relatedProductIds,
+      }),
+    );
+    return toProductDto(product);
+  });
+}
+
+export async function updateProduct(id: number, input: UpdateProductInput): Promise<ProductDto> {
+  return AppDataSource.transaction(async (manager) => {
+    const repository = manager.getRepository(Product);
+    const product = await repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+    if (!product) throw HttpError.notFound('Product not found');
+
+    if (input.title !== undefined) product.title = input.title;
+    if (input.description !== undefined) product.description = input.description;
+    if (input.price !== undefined) product.price = input.price;
+    if (input.rating !== undefined) product.rating = input.rating;
+    if (input.images !== undefined) product.images = input.images;
+    if (input.stock_quantity !== undefined) product.stockQuantity = input.stock_quantity;
+    if (input.category !== undefined) product.category = input.category;
+    if (input.discount !== undefined) product.discount = input.discount;
+    if (input.specifications !== undefined) product.specifications = input.specifications;
+    if (input.related_product_ids !== undefined) {
+      product.relatedProductIds = await assertRelatedProductsExist(manager, input.related_product_ids, id);
+    }
+
+    return toProductDto(await repository.save(product));
+  });
+}
+
+/**
+ * Soft delete: the row is kept for history (deleted_at is set) and disappears from the catalog.
+ * References are cleaned up in the same transaction: the product is removed from every cart
+ * and from other products' related lists.
+ */
+export async function deleteProduct(id: number): Promise<void> {
+  await AppDataSource.transaction(async (manager) => {
+    const repository = manager.getRepository(Product);
+    const product = await repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+    if (!product) throw HttpError.notFound('Product not found');
+
+    await manager.getRepository(CartItem).delete({ productId: id });
+    await manager.query(
+      'UPDATE "products" SET "related_product_ids" = array_remove("related_product_ids", $1) WHERE $1 = ANY("related_product_ids")',
+      [id],
+    );
+    await repository.softDelete(id);
+  });
 }

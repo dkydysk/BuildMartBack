@@ -49,3 +49,44 @@ export type ListProductsQuery = z.output<typeof listProductsQuerySchema>;
 export const productIdParamsSchema = z.object({
   id: z.coerce.number().int().positive().max(MAX_INT),
 });
+
+const hasAtMostTwoDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+
+const productFields = {
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().min(1).max(5000),
+  price: z
+    .number()
+    .positive()
+    .max(99_999_999.99)
+    .refine(hasAtMostTwoDecimals, 'Price must have at most 2 decimal places'),
+  rating: z.number().min(0).max(5),
+  images: z
+    .array(z.url({ protocol: /^https?$/ }).max(2048))
+    .min(3, 'At least 3 images are required for the product gallery')
+    .max(20),
+  stock_quantity: z.number().int().min(0).max(1_000_000),
+  category: z.string().trim().min(1).max(100),
+  discount: z.number().int().min(0).max(100),
+  specifications: z
+    .record(z.string().trim().min(1).max(100), z.string().max(500))
+    .refine((value) => Object.keys(value).length <= 50, 'At most 50 specification entries are allowed'),
+  related_product_ids: z.array(z.number().int().positive().max(MAX_INT)).max(20),
+};
+
+export const createProductSchema = z.object({
+  ...productFields,
+  rating: productFields.rating.default(0),
+  stock_quantity: productFields.stock_quantity.default(0),
+  discount: productFields.discount.default(0),
+  specifications: productFields.specifications.default({}),
+  related_product_ids: productFields.related_product_ids.default([]),
+});
+
+export const updateProductSchema = z
+  .object(productFields)
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update');
+
+export type CreateProductInput = z.output<typeof createProductSchema>;
+export type UpdateProductInput = z.output<typeof updateProductSchema>;
