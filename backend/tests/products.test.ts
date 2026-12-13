@@ -137,9 +137,11 @@ describe('GET /api/products/:id and /categories', () => {
     expect(res.body.specifications.Grade).toBe('CDX');
   });
 
-  it('returns 404 for unknown ids and 400 for invalid ones', async () => {
+  it('returns 404 for unknown ids and 400 for invalid or non-canonical ones', async () => {
     expect((await request(app).get('/api/products/999999')).status).toBe(404);
-    expect((await request(app).get('/api/products/abc')).status).toBe(400);
+    for (const id of ['abc', '0', '-1', '01', '1.0', '0x1', '99999999999']) {
+      expect((await request(app).get(`/api/products/${id}`)).status).toBe(400);
+    }
   });
 
   it('lists categories with product counts', async () => {

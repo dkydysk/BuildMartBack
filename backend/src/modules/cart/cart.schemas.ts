@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { idParam, MAX_INT } from '../../utils/id-param';
 
-const MAX_INT = 2_147_483_647;
 const quantity = z.number().int().min(1).max(1000);
 
 export const addCartItemSchema = z.object({
@@ -10,9 +10,7 @@ export const addCartItemSchema = z.object({
 
 export const updateCartItemSchema = z.object({ quantity });
 
-export const cartItemIdParamsSchema = z.object({
-  id: z.coerce.number().int().positive().max(MAX_INT),
-});
+export const cartItemIdParamsSchema = z.object({ id: idParam });
 
 export const promoCodeSchema = z.string().trim().min(1).max(50).toUpperCase();
 
