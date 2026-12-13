@@ -1,5 +1,6 @@
 import { env } from './config/env';
 import { createApp } from './app';
+import { closeRedis, waitForRedis } from './cache/redis';
 import { AppDataSource } from './database/data-source';
 import { seedDatabase } from './database/seed';
 
@@ -15,6 +16,9 @@ async function bootstrap(): Promise<void> {
     console.log('Seed:', result);
   }
 
+  // The API also works without Redis (no caching), so a missing cache is not fatal.
+  if (!(await waitForRedis())) console.warn('Redis is not reachable yet; starting without cache');
+
   const app = createApp();
   const server = app.listen(env.PORT, () => {
     console.log(`BuildMart API listening on port ${env.PORT}`);
@@ -26,7 +30,7 @@ async function bootstrap(): Promise<void> {
     shuttingDown = true;
     console.log(`${signal} received, shutting down`);
     server.close(async () => {
-      await AppDataSource.destroy().catch(() => undefined);
+      await Promise.allSettled([AppDataSource.destroy(), closeRedis()]);
       process.exit(0);
     });
     // Do not hang forever on keep-alive connections.
