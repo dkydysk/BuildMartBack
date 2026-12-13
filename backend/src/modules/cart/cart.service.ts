@@ -3,6 +3,7 @@ import { AppDataSource } from '../../database/data-source';
 import { Cart } from '../../entities/cart.entity';
 import { CartItem } from '../../entities/cart-item.entity';
 import { Product } from '../../entities/product.entity';
+import { PromoCode } from '../../entities/promo-code.entity';
 import { HttpError } from '../../utils/http-error';
 import { type CartDto, toCartDto } from './cart.mapper';
 import type { AddCartItemInput } from './cart.schemas';
@@ -92,6 +93,30 @@ export async function clearCart(userId: string): Promise<CartDto> {
   return AppDataSource.transaction(async (manager) => {
     const cartId = await getOrCreateCartId(manager, userId);
     await manager.getRepository(CartItem).delete({ cartId });
+    await manager.getRepository(Cart).update({ id: cartId }, { promoCodeId: null });
+    return loadCart(manager, cartId);
+  });
+}
+
+/** Validates the promo code and attaches it to the cart; totals are recalculated with the discount. */
+export async function applyPromoCode(userId: string, code: string): Promise<CartDto> {
+  return AppDataSource.transaction(async (manager) => {
+    const promo = await manager.getRepository(PromoCode).findOneBy({ code });
+    if (!promo || !promo.isActive) {
+      throw HttpError.badRequest('Promo code is invalid or no longer active', [
+        { path: 'code', message: 'Unknown or inactive promo code' },
+      ]);
+    }
+
+    const cartId = await getOrCreateCartId(manager, userId);
+    await manager.getRepository(Cart).update({ id: cartId }, { promoCodeId: promo.id });
+    return loadCart(manager, cartId);
+  });
+}
+
+export async function removePromoCode(userId: string): Promise<CartDto> {
+  return AppDataSource.transaction(async (manager) => {
+    const cartId = await getOrCreateCartId(manager, userId);
     await manager.getRepository(Cart).update({ id: cartId }, { promoCodeId: null });
     return loadCart(manager, cartId);
   });

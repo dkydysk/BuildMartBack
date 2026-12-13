@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate, authorize } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
-import { addCartItemSchema, cartItemIdParamsSchema, updateCartItemSchema } from './cart.schemas';
+import { addCartItemSchema, applyPromoSchema, cartItemIdParamsSchema, updateCartItemSchema } from './cart.schemas';
 import * as cartService from './cart.service';
 
 export const cartRouter = Router();
@@ -31,4 +31,13 @@ cartRouter.patch('/items/:id', async (req, res) => {
 cartRouter.delete('/items/:id', async (req, res) => {
   const { id } = validate(cartItemIdParamsSchema, req.params);
   res.json(await cartService.removeItem(req.user!.id, id));
+});
+
+cartRouter.post('/apply-promo', async (req, res) => {
+  const { code } = validate(applyPromoSchema, req.body);
+  res.json(await cartService.applyPromoCode(req.user!.id, code));
+});
+
+cartRouter.delete('/promo', async (req, res) => {
+  res.json(await cartService.removePromoCode(req.user!.id));
 });
