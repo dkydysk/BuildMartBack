@@ -1,0 +1,89 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Dashboard -> New -> Blueprint -> select this repository.
+# PostgreSQL is hosted on Neon (DATABASE_URL), images on Cloudinary.
+
+services:
+  # REST API, built from backend/Dockerfile
+  - type: web
+    name: buildmart-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    branch: main
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # Neon connection string
+      - key: DB_SSL
+        value: "true"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: buildmart-cache
+          property: connectionString
+      - key: CACHE_TTL_SECONDS
+        value: "90"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: CORS_ORIGINS
+        value: https://buildmart-storefront.onrender.com
+      - key: SEED_ON_START
+        value: "true"
+      - key: ADMIN_EMAIL
+        value: admin@buildmart.local
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: buildmart/products
+
+  # Storefront from the previous semester (static files)
+  - type: web
+    name: buildmart-storefront
+    runtime: static
+    rootDir: frontend
+    buildCommand: echo "Static site, nothing to build"
+    staticPublishPath: .
+    branch: main
+    routes:
+      - type: rewrite
+        source: /
+        destination: /pages/index.html
+      - type: rewrite
+        source: /index.html
+        destination: /pages/index.html
+      - type: rewrite
+        source: /product.html
+        destination: /pages/product.html
+      - type: rewrite
+        source: /cart.html
+        destination: /pages/cart.html
+      - type: rewrite
+        source: /categories.html
+        destination: /pages/categories.html
+      - type: rewrite
+        source: /deals.html
+        destination: /pages/deals.html
+      - type: rewrite
+        source: /about.html
+        destination: /pages/about.html
+
+  # Redis-compatible cache for catalog responses
+  - type: keyvalue
+    name: buildmart-cache
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # internal connections only
