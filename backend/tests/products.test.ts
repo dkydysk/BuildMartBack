@@ -203,10 +203,26 @@ describe('admin product management', () => {
       .set(bearer(adminToken))
       .send(newProduct({ related_product_ids: [999999] }));
     const emptyPatch = await request(app).patch('/api/products/1').set(bearer(adminToken)).send({});
+    const roundsToZero = await request(app)
+      .post('/api/products')
+      .set(bearer(adminToken))
+      .send(newProduct({ price: 0.000000001 }));
 
     expect(fewImages.status).toBe(400);
     expect(badPrice.status).toBe(400);
     expect(badRelated.status).toBe(400);
     expect(emptyPatch.status).toBe(400);
+    expect(roundsToZero.status).toBe(400);
+  });
+
+  it('returns prices exactly as stored (rounded to cents)', async () => {
+    const res = await request(app)
+      .post('/api/products')
+      .set(bearer(adminToken))
+      .send(newProduct({ title: 'Rounded', price: 10.000000001 }));
+
+    expect(res.status).toBe(201);
+    expect(res.body.price).toBe(10);
+    expect((await request(app).get(`/api/products/${res.body.id}`)).body.price).toBe(10);
   });
 });

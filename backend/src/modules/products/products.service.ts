@@ -104,8 +104,13 @@ async function assertRelatedProductsExist(manager: EntityManager, ids: number[],
   }
   if (unique.length === 0) return unique;
 
-  const found = await manager.getRepository(Product).countBy({ id: In(unique) });
-  if (found !== unique.length) {
+  // FOR SHARE: a related product cannot be deleted until this transaction commits.
+  const found = await manager.getRepository(Product).find({
+    select: { id: true },
+    where: { id: In(unique) },
+    lock: { mode: 'pessimistic_read' },
+  });
+  if (found.length !== unique.length) {
     throw HttpError.badRequest('Some related products do not exist', [
       { path: 'related_product_ids', message: 'Must reference existing products' },
     ]);
