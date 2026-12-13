@@ -5,6 +5,7 @@ process.env.DATABASE_URL =
 process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? 'redis://localhost:6379/1';
 process.env.JWT_SECRET = 'test-jwt-secret-with-enough-length';
 process.env.SEED_ON_START = 'false';
+process.env.CORS_ORIGINS = 'http://localhost:5500, https://storefront.example.com/';
 process.env.AUTH_RATE_LIMIT_MAX = '10000';
 process.env.BCRYPT_SALT_ROUNDS = '4';
 // Tests that need Cloudinary configure (and mock) it explicitly.
