@@ -28,8 +28,11 @@ export const envSchema = z
     JWT_SECRET: z.string().min(16).default(DEV_JWT_SECRET),
     JWT_EXPIRES_IN: z
       .string()
+      .trim()
       .regex(/^\d+(ms|s|m|h|d|w|y)?$/, 'Use a number of seconds or a value like 15m, 12h, 7d')
-      .default('1d'),
+      .default('1d')
+      // jsonwebtoken reads unit-less strings as milliseconds; a bare number here means seconds.
+      .transform((value) => (/^\d+$/.test(value) ? `${value}s` : value)),
     BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
     PROMO_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
