@@ -20,7 +20,10 @@ const state = {
     images: [],
     related: new Set(),
     relatedOptions: [],
-    lastFocus: null
+    lastFocus: null,
+    // Incremented whenever a modal opens or closes; async results of an older generation are ignored.
+    productModalToken: 0,
+    deleteModalToken: 0
 };
 
 const $ = id => document.getElementById(id);
@@ -49,6 +52,19 @@ const ICON_PATHS = {
 };
 
 const money = value => `$${Number(value).toFixed(2)}`;
+
+// Same look as Utils.showNotification (styles/index.css), but the text is never parsed as HTML.
+function notify(message) {
+    const container = $("notification-container");
+    const notification = element("div", "my-notification");
+    notification.innerHTML = '<svg class="notification-success-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/></svg>';
+    notification.append(element("div", "notification-message", message));
+    container.append(notification);
+    setTimeout(() => {
+        notification.classList.add("notification-fade-out");
+        notification.addEventListener("animationend", () => notification.remove());
+    }, 3000);
+}
 
 // ------------------------------------------------------------------ access
 
@@ -101,7 +117,14 @@ function renderCategoryOptions(categories) {
     const selected = filter.value;
     filter.replaceChildren(new Option("All categories", ""));
     categories.forEach(category => filter.append(new Option(`${category.name} (${category.product_count})`, category.name)));
-    filter.value = categories.some(category => category.name === selected) ? selected : "";
+    const stillExists = categories.some(category => category.name === selected);
+    filter.value = stillExists ? selected : "";
+    if (!stillExists && state.category) {
+        // The filtered category no longer exists (its last product was deleted or moved).
+        state.category = "";
+        state.page = 1;
+        loadProducts();
+    }
 
     const datalist = $("category-options");
     datalist.replaceChildren();
@@ -260,13 +283,22 @@ function renderPagination(meta) {
         ? "No products"
         : `Showing ${from}–${to} of ${meta.total_items} products`;
     $("page-indicator").textContent = meta.total_pages > 0 ? `Page ${meta.current_page} of ${meta.total_pages}` : "";
-    $("prev-page").disabled = meta.current_page <= 1;
-    $("next-page").disabled = meta.current_page >= meta.total_pages;
+    $("admin-prev-page").disabled = meta.current_page <= 1;
+    $("admin-next-page").disabled = meta.current_page >= meta.total_pages;
 }
 
 // ------------------------------------------------------------------ modals
 
+function bumpToken(modal) {
+    if (modal.id === "product-modal") {
+        state.productModalToken += 1;
+    } else if (modal.id === "delete-modal") {
+        state.deleteModalToken += 1;
+    }
+}
+
 function openModal(modal, trigger) {
+    bumpToken(modal);
     state.lastFocus = trigger || document.activeElement;
     modal.classList.remove("tw:hidden");
     document.body.classList.add("tw:overflow-hidden");
@@ -276,6 +308,7 @@ function closeModal(modal) {
     if (modal.classList.contains("tw:hidden")) {
         return;
     }
+    bumpToken(modal);
     modal.classList.add("tw:hidden");
     if ($("product-modal").classList.contains("tw:hidden") && $("delete-modal").classList.contains("tw:hidden")) {
         document.body.classList.remove("tw:overflow-hidden");
@@ -456,13 +489,22 @@ function updateRelatedCounter() {
     $("related-counter").textContent = state.related.size > 0 ? `${state.related.size} selected` : "";
 }
 
-async function loadRelatedOptions() {
+// 8. Every product can be picked as related, not only the first page of the catalog.
+async function loadRelatedOptions(token) {
+    const options = [];
     try {
-        const data = await Api.listProducts({ limit: 100, sort_by: "title", order: "asc" });
-        state.relatedOptions = data.items;
+        for (let page = 1, totalPages = 1; page <= totalPages; page += 1) {
+            const data = await Api.listProducts({ page, limit: 100, sort_by: "title", order: "asc" });
+            options.push(...data.items);
+            totalPages = data.meta.total_pages;
+        }
     } catch (error) {
-        state.relatedOptions = [];
+        console.error("Could not load products for the related list:", error);
     }
+    if (token !== state.productModalToken) {
+        return;
+    }
+    state.relatedOptions = options;
     renderRelated();
 }
 
@@ -496,22 +538,29 @@ async function openProductModal(id, trigger) {
     $("save-label").textContent = editing ? "Save changes" : "Create product";
     fillForm(null);
     openModal($("product-modal"), trigger);
-    $("product-form").querySelectorAll("input, textarea, button[type=submit]").forEach(control => { control.disabled = editing; });
+    const token = state.productModalToken;
+    const setDisabled = disabled => $("product-form").querySelectorAll("input, textarea, button[type=submit]").forEach(control => { control.disabled = disabled; });
+    setDisabled(editing);
 
     if (editing) {
+        let product;
         try {
-            fillForm(await Api.getProductDetails(id));
+            product = await Api.getProductDetails(id);
         } catch (error) {
-            if (handleAuthError(error)) {
+            if (token !== state.productModalToken || handleAuthError(error)) {
                 return;
             }
+            setDisabled(false);
             setFormError(error.status === 404 ? "This product no longer exists." : error.message);
             return;
-        } finally {
-            $("product-form").querySelectorAll("input, textarea, button[type=submit]").forEach(control => { control.disabled = false; });
         }
+        if (token !== state.productModalToken) {
+            return; // The modal was closed or reopened for another product meanwhile.
+        }
+        fillForm(product);
+        setDisabled(false);
     }
-    loadRelatedOptions();
+    loadRelatedOptions(token);
     $("field-title").focus();
 }
 
@@ -539,6 +588,8 @@ function collectForm() {
         errors.title = "Enter a title.";
     } else if (/[<>"]/.test(product.title)) {
         errors.title = 'The title cannot contain <, > or " characters.';
+    } else if (/&(#|[a-z])/i.test(product.title)) {
+        errors.title = "The title cannot contain HTML character references such as &lt;.";
     }
     if (!product.category) {
         errors.category = "Enter a category.";
@@ -580,13 +631,15 @@ function collectForm() {
 }
 
 function showServerErrors(error) {
+    let highlighted = false;
     (error.details || []).forEach(detail => {
         const field = detail.path.split(".")[0];
         if (FIELDS.includes(field)) {
             setFieldError(field, detail.message);
+            highlighted = true;
         }
     });
-    setFormError(error.status === 400 ? "Please fix the highlighted fields." : error.message);
+    setFormError(highlighted ? "Please fix the highlighted fields." : error.message);
 }
 
 $("product-form").addEventListener("submit", async event => {
@@ -597,22 +650,26 @@ $("product-form").addEventListener("submit", async event => {
         return;
     }
     const saveButton = $("save-product");
+    const token = state.productModalToken;
+    const editingId = state.editingId;
     saveButton.disabled = true;
     $("save-spinner").classList.remove("tw:hidden");
     try {
-        const saved = state.editingId
-            ? await Api.updateProduct(state.session.token, state.editingId, product)
+        const saved = editingId
+            ? await Api.updateProduct(state.session.token, editingId, product)
             : await Api.createProduct(state.session.token, product);
-        closeModal($("product-modal"));
-        Utils.showNotification(state.editingId ? `Saved: ${saved.title}` : `Created: ${saved.title}`);
-        if (!state.editingId) {
+        if (token === state.productModalToken) {
+            closeModal($("product-modal"));
+        }
+        notify(editingId ? `Saved: ${saved.title}` : `Created: ${saved.title}`);
+        if (!editingId) {
             state.page = 1;
             state.sort = "created_at:desc";
             $("admin-sort").value = state.sort;
         }
         await Promise.all([loadProducts(), loadStats()]);
     } catch (error) {
-        if (!handleAuthError(error)) {
+        if (!handleAuthError(error) && token === state.productModalToken) {
             showServerErrors(error);
         }
     } finally {
@@ -634,6 +691,10 @@ $("add-image-url").addEventListener("click", () => {
     }
     if (!parsed || !["http:", "https:"].includes(parsed.protocol)) {
         setFieldError("images", "Enter a full image URL starting with http:// or https://");
+        return;
+    }
+    if (/["'<>`\\\s]/.test(parsed.href)) {
+        setFieldError("images", "The URL contains characters that are not allowed (quotes, <, >, backticks or spaces).");
         return;
     }
     addImageUrls([parsed.href]);
@@ -674,11 +735,18 @@ $("image-files").addEventListener("change", async event => {
     }
     setFieldError("images", "");
     setUploading(true);
+    const token = state.productModalToken;
     try {
-        const { images } = await Api.uploadImages(state.session.token, files.slice(0, 10));
-        addImageUrls(images.map(image => image.url));
+        // The API accepts up to 10 files per request.
+        for (let start = 0; start < files.length; start += 10) {
+            const { images } = await Api.uploadImages(state.session.token, files.slice(start, start + 10));
+            if (token !== state.productModalToken) {
+                return; // The form was closed or reopened for another product.
+            }
+            addImageUrls(images.map(image => image.url));
+        }
     } catch (error) {
-        if (handleAuthError(error)) {
+        if (handleAuthError(error) || token !== state.productModalToken) {
             return;
         }
         const messages = {
@@ -716,26 +784,33 @@ $("confirm-delete").addEventListener("click", async () => {
     if (!product) {
         return;
     }
+    const token = state.deleteModalToken;
     const button = $("confirm-delete");
     button.disabled = true;
     $("delete-spinner").classList.remove("tw:hidden");
     try {
         await Api.deleteProduct(state.session.token, product.id);
-        closeModal($("delete-modal"));
-        Utils.showNotification(`Deleted: ${product.title}`);
+        if (token === state.deleteModalToken) {
+            closeModal($("delete-modal"));
+        }
+        notify(`Deleted: ${product.title}`);
         await Promise.all([loadProducts(), loadStats()]);
     } catch (error) {
         if (error.status === 404) {
-            closeModal($("delete-modal"));
+            if (token === state.deleteModalToken) {
+                closeModal($("delete-modal"));
+            }
             await Promise.all([loadProducts(), loadStats()]);
-        } else if (!handleAuthError(error)) {
+        } else if (!handleAuthError(error) && token === state.deleteModalToken) {
             $("delete-error").textContent = error.message;
             $("delete-error").classList.remove("tw:hidden");
         }
     } finally {
         button.disabled = false;
         $("delete-spinner").classList.add("tw:hidden");
-        state.deleting = null;
+        if (state.deleting === product) {
+            state.deleting = null;
+        }
     }
 });
 
@@ -763,14 +838,14 @@ $("admin-sort").addEventListener("change", event => {
     loadProducts();
 });
 
-$("prev-page").addEventListener("click", () => {
+$("admin-prev-page").addEventListener("click", () => {
     if (state.page > 1) {
         state.page -= 1;
         loadProducts();
     }
 });
 
-$("next-page").addEventListener("click", () => {
+$("admin-next-page").addEventListener("click", () => {
     if (state.page < state.totalPages) {
         state.page += 1;
         loadProducts();

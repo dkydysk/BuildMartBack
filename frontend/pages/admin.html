@@ -144,7 +144,7 @@
                     <div class="tw:flex tw:flex-col tw:gap-3 tw:p-4 tw:md:flex-row tw:md:items-center tw:border-b tw:border-[#E5E7EB]">
                         <div class="tw:relative tw:flex-1">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-5 tw:text-[#99A1AF] tw:absolute tw:left-3 tw:top-1/2 tw:-translate-y-1/2"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
-                            <input id="admin-search" type="search" placeholder="Search by title or description…" aria-label="Search products"
+                            <input id="admin-search" type="search" maxlength="100" placeholder="Search by title or description…" aria-label="Search products"
                                    class="tw:w-full tw:pl-10 tw:pr-4 tw:py-2 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
                         </div>
                         <select id="admin-category" aria-label="Filter by category" class="tw:px-3 tw:py-2 tw:text-[#101828] tw:bg-white tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
@@ -181,9 +181,9 @@
                     <div class="tw:flex tw:flex-col tw:gap-3 tw:px-4 tw:md:px-6 tw:py-4 tw:border-t tw:border-[#E5E7EB] tw:sm:flex-row tw:sm:items-center tw:sm:justify-between">
                         <p id="pagination-info" class="tw:text-sm"></p>
                         <div class="tw:flex tw:items-center tw:gap-2">
-                            <button type="button" id="prev-page" class="tw:px-3 tw:py-1.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:border tw:border-[#D1D5DC] tw:rounded-lg tw:hover:bg-[#F9FAFB] tw:transition tw:disabled:opacity-40 tw:disabled:cursor-not-allowed">Previous</button>
+                            <button type="button" id="admin-prev-page" class="tw:px-3 tw:py-1.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:border tw:border-[#D1D5DC] tw:rounded-lg tw:hover:bg-[#F9FAFB] tw:transition tw:disabled:opacity-40 tw:disabled:cursor-not-allowed">Previous</button>
                             <span id="page-indicator" class="tw:px-2 tw:text-sm tw:text-[#101828]"></span>
-                            <button type="button" id="next-page" class="tw:px-3 tw:py-1.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:border tw:border-[#D1D5DC] tw:rounded-lg tw:hover:bg-[#F9FAFB] tw:transition tw:disabled:opacity-40 tw:disabled:cursor-not-allowed">Next</button>
+                            <button type="button" id="admin-next-page" class="tw:px-3 tw:py-1.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:border tw:border-[#D1D5DC] tw:rounded-lg tw:hover:bg-[#F9FAFB] tw:transition tw:disabled:opacity-40 tw:disabled:cursor-not-allowed">Next</button>
                         </div>
                     </div>
                 </div>
