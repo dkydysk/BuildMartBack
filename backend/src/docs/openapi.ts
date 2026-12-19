@@ -70,7 +70,7 @@ export const openApiDocument = {
   openapi: '3.0.3',
   info: {
     title: 'BuildMart API',
-    version: '1.0.0',
+    version: '1.1.0',
     description:
       'REST API of the BuildMart building materials store: JWT authentication with roles, ' +
       'catalog with database-level search, filtering, sorting and pagination (cached in Redis), ' +
