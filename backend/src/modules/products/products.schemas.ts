@@ -50,9 +50,17 @@ export const productIdParamsSchema = z.object({ id: idParam });
 
 const hasAtMostTwoDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
 
+// The storefront renders product data into HTML (text and attributes). Rejecting markup at
+// the API keeps admin-entered values from turning into stored XSS on the shop pages.
+const HTML_TAG = /<[a-z!/?]/i;
+const ATTRIBUTE_UNSAFE = /[<>"]/;
+const withoutTags = (schema: z.ZodString) => schema.refine((value) => !HTML_TAG.test(value), 'HTML tags are not allowed');
+const plainLabel = (schema: z.ZodString) =>
+  schema.refine((value) => !ATTRIBUTE_UNSAFE.test(value), 'Must not contain <, > or " characters');
+
 const productFields = {
-  title: z.string().trim().min(1).max(200),
-  description: z.string().trim().min(1).max(5000),
+  title: plainLabel(z.string().trim().min(1).max(200)),
+  description: withoutTags(z.string().trim().min(1).max(5000)),
   price: z
     .number()
     .positive()
@@ -63,14 +71,20 @@ const productFields = {
     .refine((value) => value >= 0.01, 'Price must be at least 0.01'),
   rating: z.number().min(0).max(5),
   images: z
-    .array(z.url({ protocol: /^https?$/ }).max(2048))
+    .array(
+      z
+        .url({ protocol: /^https?$/ })
+        .max(2048)
+        // Normalized form percent-encodes quotes, spaces and angle brackets.
+        .transform((value) => new URL(value).href),
+    )
     .min(3, 'At least 3 images are required for the product gallery')
     .max(20),
   stock_quantity: z.number().int().min(0).max(1_000_000),
-  category: z.string().trim().min(1).max(100),
+  category: plainLabel(z.string().trim().min(1).max(100)),
   discount: z.number().int().min(0).max(100),
   specifications: z
-    .record(z.string().trim().min(1).max(100), z.string().max(500))
+    .record(withoutTags(z.string().trim().min(1).max(100)), withoutTags(z.string().max(500)))
     .refine((value) => Object.keys(value).length <= 50, 'At most 50 specification entries are allowed'),
   related_product_ids: z.array(z.number().int().positive().max(MAX_INT)).max(20),
 };

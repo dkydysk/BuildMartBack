@@ -216,6 +216,26 @@ describe('admin product management', () => {
     expect(roundsToZero.status).toBe(400);
   });
 
+  it('rejects markup that the storefront would render as HTML', async () => {
+    const post = (overrides: Record<string, unknown>) =>
+      request(app).post('/api/products').set(bearer(adminToken)).send(newProduct(overrides));
+
+    expect((await post({ title: '<img src=x onerror=alert(1)>' })).status).toBe(400);
+    expect((await post({ title: 'Nice" onmouseover="alert(1)' })).status).toBe(400);
+    expect((await post({ category: '<b>Tools</b>' })).status).toBe(400);
+    expect((await post({ description: 'Great <script>alert(1)</script>' })).status).toBe(400);
+    expect((await post({ specifications: { Size: '<svg onload=alert(1)>' } })).status).toBe(400);
+
+    const ok = await post({
+      title: 'Safe Mixer',
+      description: 'Water absorption < 8%, works at 2" depth',
+      specifications: { Depth: '2" x 6"' },
+      images: ['https://example.com/a"b.jpg', 'https://example.com/b.jpg', 'https://example.com/c.jpg'],
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.body.images[0]).toBe('https://example.com/a%22b.jpg');
+  });
+
   it('returns prices exactly as stored (rounded to cents)', async () => {
     const res = await request(app)
       .post('/api/products')
