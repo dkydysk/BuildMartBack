@@ -1,7 +1,7 @@
 // Data layer of the storefront: talks to the BuildMart REST API and converts its responses
 // into the shapes the page scripts already use, so the pages themselves stay unchanged.
 
-const PRODUCTION_API_URL = "https://buildmart-api.onrender.com";
+const PRODUCTION_API_URL = "https://buildmart-api-1ndv.onrender.com";
 const LOCAL_API_PORT = 3000;
 // localhost, loopback and private network addresses (opening the dev storefront from a phone)
 const LOCAL_HOST_PATTERN = /^(localhost|\[::1\]|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})?$/;

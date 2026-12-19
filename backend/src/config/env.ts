@@ -46,7 +46,7 @@ export const envSchema = z
       .default('false')
       .transform((value) => (value === 'true' ? true : value === 'false' ? false : Number(value))),
 
-    CORS_ORIGINS: z.string().default('https://buildmart-storefront-ljyh.onrender.com,http://localhost:5173,http://localhost:8080'),
+    CORS_ORIGINS: z.string().default('https://buildmart-storefront-ljyh.onrender.com,http://127.0.0.1:5500'),
 
     ADMIN_EMAIL: z.email().default('admin@buildmart.local'),
     ADMIN_PASSWORD: z.string().min(8).default(DEV_ADMIN_PASSWORD),
