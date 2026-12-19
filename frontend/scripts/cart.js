@@ -91,17 +91,46 @@ function forgetPending(id, sentQuantity) {
     }
 }
 
+class SessionChangedError extends Error {}
+
+function assertSameSession(token) {
+    if (currentToken() !== token) {
+        throw new SessionChangedError("The session changed while the cart was being updated");
+    }
+}
+
+// POST adds to an existing line; if the line already existed (created by another tab or
+// device), set it to the wanted quantity so that resending stays absolute.
+async function addLine(token, id, quantity) {
+    const serverCart = await Api.addCartItem(token, Number(id), quantity);
+    const line = serverCart.items.find(item => String(item.product_id) === id);
+    return line && line.quantity !== quantity ? Api.updateCartItem(token, line.id, quantity) : serverCart;
+}
+
 async function sendQuantity(token, id, quantity) {
     let itemId = readItemIds()[id];
     if (!itemId) {
-        applyServerCart(await Api.getServerCart(token));
+        const serverCart = await Api.getServerCart(token);
+        assertSameSession(token);
+        applyServerCart(serverCart);
         itemId = readItemIds()[id];
     }
     if (quantity <= 0) {
-        return itemId ? Api.removeCartItem(token, itemId) : Api.getServerCart(token);
+        if (!itemId) {
+            return Api.getServerCart(token);
+        }
+        try {
+            return await Api.removeCartItem(token, itemId);
+        } catch (error) {
+            // Already removed (e.g. the same change was sent from another page).
+            if (error.status === 404) {
+                return Api.getServerCart(token);
+            }
+            throw error;
+        }
     }
     if (!itemId) {
-        return Api.addCartItem(token, Number(id), quantity);
+        return addLine(token, id, quantity);
     }
     try {
         return await Api.updateCartItem(token, itemId, quantity);
@@ -109,8 +138,8 @@ async function sendQuantity(token, id, quantity) {
         if (error.status !== 404) {
             throw error;
         }
-        // The line was removed elsewhere (e.g. on another device): add it again.
-        return Api.addCartItem(token, Number(id), quantity);
+        // The line was removed or re-created elsewhere: add or set it again.
+        return addLine(token, id, quantity);
     }
 }
 
@@ -289,13 +318,19 @@ export async function loadCartView() {
     return { ...view, promo: null };
 }
 
+const FAILED = Symbol("failed");
+
+// Resolves to null (added), a product title (only the available quantity was added) or FAILED.
 async function addGuestLine(token, id, quantity) {
     try {
         await Api.addCartItem(token, Number(id), Math.min(quantity, MAX_LINE_QUANTITY));
         return null;
     } catch (error) {
+        if (error.status === 404) {
+            return null; // The product was removed from the catalog.
+        }
         if (error.status !== 409 && error.status !== 400) {
-            return error.status === 404 ? null : "some items";
+            return FAILED;
         }
     }
     // Not enough stock (or above the per-line limit): carry over what is available.
@@ -309,7 +344,7 @@ async function addGuestLine(token, id, quantity) {
         }
         return product.title;
     } catch (error) {
-        return "some items";
+        return FAILED;
     }
 }
 
@@ -317,30 +352,46 @@ async function addGuestLine(token, id, quantity) {
 export async function mergeGuestCart(token) {
     const guestCart = readCart();
     const limited = [];
+    let failed = false;
     for (const [id, quantity] of Object.entries(guestCart)) {
         if (!PRODUCT_ID_PATTERN.test(id) || !Number.isInteger(quantity) || quantity <= 0) {
             continue;
         }
-        const name = await addGuestLine(token, id, quantity);
-        if (name) {
-            limited.push(name);
+        const result = await addGuestLine(token, id, quantity);
+        if (result === FAILED) {
+            failed = true;
+        } else if (result) {
+            limited.push(result);
         }
     }
+    const notices = [];
     if (limited.length > 0) {
-        sessionStorage.setItem(NOTICE_KEY, `Only the available quantity was added to your cart for: ${[...new Set(limited)].join(", ")}.`);
+        notices.push(`Only the available quantity was added to your cart for: ${[...new Set(limited)].join(", ")}.`);
+    }
+    if (failed) {
+        notices.push("Some items from your cart could not be moved to your account.");
+    }
+    if (notices.length > 0) {
+        sessionStorage.setItem(NOTICE_KEY, notices.join(" "));
     }
     try {
-        writePending({});
-        mirrorServerCart(await Api.getServerCart(token));
+        const serverCart = await Api.getServerCart(token);
+        if (currentToken() === token) {
+            writePending({});
+            mirrorServerCart(serverCart);
+        }
     } catch (error) {
-        writeCart({});
+        if (currentToken() === token) {
+            writeCart({});
+        }
     }
 }
 
 // --- page load --------------------------------------------------------------------------------
 
 const notice = sessionStorage.getItem(NOTICE_KEY);
-if (notice) {
+// Shown on the first page that can display it (the sign-in page cannot).
+if (notice && document.getElementById("notification-container")) {
     sessionStorage.removeItem(NOTICE_KEY);
     showNotice(notice);
 }
