@@ -1,8 +1,10 @@
 import * as Data from "./data.js";
 import * as Utils from "./utils.js";
 import * as Api from "./apiService.js";
+import * as Cart from "./cart.js";
 
 let CATEGORY = null;
+let SEARCH = null;
 let DATA = null;
 let PRODUCTS = null;
 let CURRENT_SIZE = 4;
@@ -23,6 +25,10 @@ const minValue = 0;
 const maxValue = 400;
 
 const buttons = document.querySelectorAll("#rating-container [data-rating]");
+
+const subtitle = document.querySelector("main h1 + p");
+const defaultSubtitle = subtitle ? subtitle.textContent.trim() : "";
+let searchTicket = 0;
 
 function renderProductCards(products) {
     const container = document.getElementById("products-grid");
@@ -219,15 +225,9 @@ nextBtn.addEventListener("click", async function(){
     updatePagination();
 });
 
+// Guests: browser cart; signed-in users: their cart on the server (see cart.js).
 function addToCart(productId){
-    let cart = JSON.parse(localStorage.getItem("cart")) || {};
-    if (cart[productId]) {
-        cart[productId] = cart[productId] + 1;
-    }
-    else {
-        cart[productId] = 1;
-    }
-    localStorage.setItem("cart", JSON.stringify(cart));
+    Cart.addToCart(productId, 1);
 }
 
 function updateCartBadge() {
@@ -246,18 +246,58 @@ function updateCartBadge() {
 }
 
 async function getByParams(minPrice, maxPrice, rating, category, page, size, sort){
-    DATA = await Api.getByParams(minPrice, maxPrice, rating, category, page, size, sort);
+    DATA = await Api.getByParams(minPrice, maxPrice, rating, category, page, size, sort, SEARCH);
     PRODUCTS = DATA.content;
 }
 
 async function getAll(page, size, sort){
-    DATA = await Api.getAll(page, size, sort);
+    DATA = await Api.getAll(page, size, sort, SEARCH);
     PRODUCTS = DATA.content;
+}
+
+function selectedRating() {
+    const checked = document.querySelector('[id^="rating-"][data-state="checked"]');
+    return checked ? checked.getAttribute("data-rating") : null;
+}
+
+function showSearchSubtitle() {
+    if (subtitle) {
+        subtitle.textContent = SEARCH ? `Search results for “${SEARCH}”` : defaultSubtitle;
+    }
+}
+
+// Search from the header field: results update as you type, together with the active filters.
+async function runSearch(query) {
+    SEARCH = query.slice(0, 100) || null;
+    const url = new URL(window.location.href);
+    if (SEARCH) {
+        url.searchParams.set("search", SEARCH);
+    } else {
+        url.searchParams.delete("search");
+    }
+    history.replaceState(null, "", url);
+    showSearchSubtitle();
+    resetPagination();
+
+    const ticket = ++searchTicket;
+    const data = await Api.getByParams(parseInt(minSlider.value), parseInt(maxSlider.value), selectedRating(), CATEGORY, CURRENT_PAGE, CURRENT_SIZE, sortSelector.value, SEARCH);
+    if (ticket !== searchTicket) {
+        return; // A newer search is already on its way.
+    }
+    DATA = data;
+    PRODUCTS = DATA.content;
+    renderProductCards(PRODUCTS);
+    updatePagination();
 }
 
 async function initCatalogPage() {
     const urlParams = new URLSearchParams(window.location.search);
     CATEGORY = urlParams.get("category");
+    SEARCH = (urlParams.get("search") || "").trim().slice(0, 100) || null;
+    if (SEARCH) {
+        showSearchSubtitle();
+    }
+    Utils.setSearchHandler(runSearch);
     if(CATEGORY){
         await getByParams(null, null, null, CATEGORY, CURRENT_PAGE, CURRENT_SIZE, sortSelector.value);
     } else {

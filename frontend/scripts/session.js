@@ -1,6 +1,7 @@
 // Session of the signed-in user (JWT in localStorage) and the account menu in the header.
 // Included on every page; the sign-in and admin pages also import its helpers.
 import * as Api from "./apiService.js";
+import { clearStoredCart, readCart } from "./cartStorage.js";
 
 const TOKEN_KEY = "buildmart.token";
 const USER_KEY = "buildmart.user";
@@ -21,8 +22,16 @@ export function saveSession(auth) {
 }
 
 export function clearSession() {
+    const hadSession = localStorage.getItem(TOKEN_KEY) !== null;
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    if (hadSession) {
+        // A signed-in user's local cart is a copy of the account's server cart: it must not be
+        // left behind as a "guest" cart (it would be merged into the next account that signs in).
+        // A guest's own cart is kept.
+        clearStoredCart();
+        sessionStorage.removeItem("buildmart.cartNotice");
+    }
 }
 
 export function isAdmin(session) {
@@ -37,10 +46,16 @@ export async function verifySession() {
     }
     try {
         const { user } = await Api.getCurrentUser(session.token);
+        if (localStorage.getItem(TOKEN_KEY) !== session.token) {
+            return getSession(); // Signed out or signed in again meanwhile.
+        }
         const fresh = { token: session.token, user };
         saveSession(fresh);
         return fresh;
     } catch (error) {
+        if (localStorage.getItem(TOKEN_KEY) !== session.token) {
+            return getSession();
+        }
         if (error.status === 401) {
             clearSession();
             return null;
@@ -56,16 +71,11 @@ export function updateCartBadge() {
         return;
     }
     let totalQuantity = 0;
-    try {
-        const cart = JSON.parse(localStorage.getItem("cart")) || {};
-        Object.values(cart).forEach(quantity => {
-            if (Number.isInteger(quantity) && quantity > 0) {
-                totalQuantity += quantity;
-            }
-        });
-    } catch (error) {
-        totalQuantity = 0;
-    }
+    Object.values(readCart()).forEach(quantity => {
+        if (Number.isInteger(quantity) && quantity > 0) {
+            totalQuantity += quantity;
+        }
+    });
     badge.textContent = totalQuantity;
     badge.style.display = totalQuantity === 0 ? "none" : "flex";
 }
@@ -89,11 +99,12 @@ const ICONS = {
 function signOut() {
     clearSession();
     const page = window.location.pathname.split("/").pop();
+    // Reload so nothing of the previous user's data (e.g. the cart page) stays on screen.
     if (page === "admin.html") {
         window.location.href = "index.html";
-        return;
+    } else {
+        window.location.reload();
     }
-    renderAccountMenu(null);
 }
 
 function closeDropdown() {

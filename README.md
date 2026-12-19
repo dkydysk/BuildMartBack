@@ -262,15 +262,77 @@ curl -X POST http://localhost:3000/api/cart/apply-promo -H "Authorization: Beare
 Схема создаётся миграциями (`backend/src/database/migrations`), ограничения целостности (CHECK,
 UNIQUE, FK) заданы на уровне БД.
 
+## Навигация по коду
+
+| Что | Где |
+|---|---|
+| Модели таблиц (TypeORM-сущности) | `backend/src/entities/user.entity.ts`, `product.entity.ts`, `cart.entity.ts`, `cart-item.entity.ts`, `promo-code.entity.ts` |
+| Создание таблиц в БД (миграции) | `backend/src/database/migrations/` (подключены в `backend/src/database/data-source.ts`) |
+| Хеширование паролей | `backend/src/modules/auth/password.ts`: `hashPassword()` — **bcrypt** (библиотека `bcryptjs`), случайная соль на каждый пароль, стоимость `BCRYPT_SALT_ROUNDS` = 10 (2¹⁰ раундов); `verifyPassword()` — проверка при входе |
+| Где вызывается хеширование | `backend/src/modules/auth/auth.service.ts`: `register()` (хеш нового пароля), `login()` (сравнение); `backend/src/database/seed.ts` (пароль администратора) |
+| JWT | `backend/src/modules/auth/auth.service.ts`: `signToken()` (HS256), `resolveUserFromToken()` |
+| Роли и доступ (RBAC) | роли `customer` / `admin` — `backend/src/entities/user.entity.ts` (`USER_ROLES`); проверка — `backend/src/middleware/auth.ts`: `authenticate` (JWT из `Authorization: Bearer`), `authorize(...roles)`; применение — `products.routes.ts` (`adminOnly` на POST/PATCH/DELETE), `cart.routes.ts` (`authorize('customer', 'admin')`), `media.routes.ts` (`admin`) |
+| Роли во фронтенде | `frontend/scripts/session.js` (`isAdmin`, меню аккаунта), `frontend/scripts/adminPage.js` (`initAdminPage` — доступ только для `admin`), `frontend/scripts/cart.js` (личная корзина пользователя) |
+| Поиск, фильтры, сортировка, пагинация (в БД) | `backend/src/modules/products/products.service.ts`: `listProducts()` — QueryBuilder: `ILIKE`, `WHERE`, `ORDER BY`, `LIMIT/OFFSET` |
+| Хранение кэша | В Redis (в памяти; сервис `redis` в `docker-compose.yml`, на Render — Key Value). Подключение — `backend/src/cache/redis.ts` (`getRedis()`); чтение и запись — `backend/src/cache/catalog-cache.ts`: `cached()` (`GET`, затем `SET … EX` с TTL `CACHE_TTL_SECONDS` = 90 с). Ключ: `catalog:pages:v<версия>:<ресурс>`, для списка товаров ресурс — нормализованная query-строка (`canonicalQueryString()`), например `catalog:pages:v3:products?limit=4&order=asc&page=1&sort_by=title` |
+| Где кэш используется | `backend/src/modules/products/products.routes.ts` — `GET /api/products`, `/categories`, `/:id` (заголовок `X-Cache: HIT/MISS`) |
+| Сброс кэша при изменении товара админом | `backend/src/modules/products/products.service.ts`: `createProduct()`, `updateProduct()`, `deleteProduct()` вызывают `invalidateCatalogCache()` после коммита; сама очистка — `backend/src/cache/catalog-cache.ts`: `invalidateCatalogCache()` (новая версия ключей + `SCAN` и `UNLINK` всех `catalog:pages:*`) |
+| Корзина и промокод | `backend/src/modules/cart/cart.service.ts`, `cart.routes.ts` |
+
+## Как проверить роли и сброс кэша
+
+**Роли.**
+
+1. Запустить проект (`docker compose up --build`) и открыть витрину http://localhost:5500.
+2. **Администратор** (обычное окно): войти как `admin@buildmart.local` / `Admin12345!` →
+   откроется админ-панель http://localhost:5500/admin.html (создание, изменение, удаление товаров).
+3. **Пользователь** (окно инкогнито): зарегистрироваться на http://localhost:5500/login.html
+   (вкладка «Create account»). Его корзина хранится в аккаунте на сервере, оформление заказа
+   доступно; при открытии http://localhost:5500/admin.html он видит «Admin access required», а
+   изменить товар через API не может (`403`).
+4. **Гость** (без входа) может смотреть и искать товары и собирать корзину в браузере; при
+   открытии админ-панели или оформлении заказа его отправляют на страницу входа.
+
+**Сброс кэша.**
+
+1. В окне пользователя открыть DevTools → Network и обновить каталог. В заголовках ответа на
+   запрос `products?…` есть `X-Cache`: `MISS` — ответ собран из PostgreSQL и записан в Redis,
+   `HIT` — ответ взят из Redis. `MISS` бывает на первом запросе после запуска, после сброса кэша
+   или через 90 секунд (TTL); если страницу уже открывали (в том числе в другом окне — кэш общий
+   для всех пользователей), сразу будет `HIT`.
+2. Повторные обновления могут показывать статус `304 Not Modified`: из-за `Cache-Control: no-cache`
+   браузер не использует свою копию без проверки и каждый раз спрашивает сервер; сервер берёт
+   ответ из Redis (`X-Cache: HIT`) и сообщает, что данные не изменились.
+3. В окне администратора изменить товар (например, цену) и сохранить. В логах API
+   (`docker compose logs -f app`) появится строка
+   `Catalog cache invalidated: … cached responses removed, generation v…`.
+4. Обновить каталог у пользователя: новая цена видна сразу, в ответе `X-Cache: MISS`;
+   следующее обновление — снова `HIT`. Так же работают создание и удаление товаров.
+
+Проверка без браузера (запрос с теми же параметрами, что у каталога витрины):
+
+```bash
+curl -s -D - -o /dev/null "http://localhost:3000/api/products?page=1&limit=4&sort_by=title&order=asc" | grep -i x-cache
+docker compose exec redis redis-cli --scan --pattern 'catalog:*'
+```
+
 ## Интеграция с витриной
 
 Витрина прошлого семестра (`frontend/`) сохранила прежний вид. Изменения в ней:
 
 - `scripts/apiService.js` — слой данных: обращается к публичному API и приводит ответы к формату,
-  который ожидают страницы; для страниц входа и админ-панели — запросы с JWT.
+  который ожидают страницы; для входа, корзины и админ-панели — запросы с JWT.
+- Поиск: поле «Search products…» в шапке каждой страницы (`scripts/utils.js`, `initHeaderSearch`)
+  открывает каталог с `?search=`; в каталоге (`scripts/indexPage.js`, `runSearch`) результаты
+  обновляются по мере ввода вместе с фильтрами, сортировкой и пагинацией. Сам поиск выполняет API
+  (`ILIKE` по названию и описанию в PostgreSQL).
+- Корзина (`scripts/cart.js`): у гостя — в браузере, как раньше; у вошедшего пользователя — личная
+  корзина на сервере (`/api/cart`), локально хранится только её копия. После входа гостевая
+  корзина переносится в аккаунт, промокод применяется на сервере, оформление заказа доступно
+  только вошедшим пользователям.
 - В шапку всех страниц добавлена иконка аккаунта рядом с корзиной (в том же стиле): гость попадает
   на страницу входа, вошедший пользователь видит меню с email, ссылкой на админ-панель (для
-  администратора) и выходом. Остальная разметка, стили и скрипты страниц не менялись.
+  администратора) и выходом. Остальная разметка и стили страниц не менялись.
 - Новые страницы:
   - `pages/login.html` — вход и регистрация (`POST /api/auth/login`, `POST /api/auth/register`),
     проверка полей на клиенте и ошибки API у полей, возврат на запрошенную страницу (`?next=`).
@@ -302,10 +364,6 @@ cd frontend && npm ci && npm run build:account-css
 3. Без Cloudinary пересоздайте каталог, чтобы ссылки на картинки вели не на `localhost`:
    `docker compose exec app npm run seed:prod -- --reset-products`. Внимание: команда удаляет
    все товары (в том числе добавленные администратором) и содержимое корзин.
-
-Корзина витрины по-прежнему хранится в браузере (`localStorage`), как и в прошлом семестре:
-товары, цены и проверка промокода берутся из API. Серверная корзина пользователя доступна через
-эндпоинты `/api/cart/*` (см. Swagger).
 
 CORS: разрешённые origin'ы задаются в `CORS_ORIGINS`; разрешены заголовки `Authorization` и
 `Content-Type`, клиенту открыт заголовок `X-Cache`.

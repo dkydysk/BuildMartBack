@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { QueryFailedError } from 'typeorm';
 import { env } from '../../config/env';
@@ -7,12 +6,9 @@ import { User, USER_ROLES, type UserRole } from '../../entities/user.entity';
 import type { AuthUser } from '../../types/express';
 import { HttpError } from '../../utils/http-error';
 import type { LoginInput, RegisterInput } from './auth.schemas';
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password';
 
 const PG_UNIQUE_VIOLATION = '23505';
-
-// Compared against when the email is unknown so that response time does not reveal
-// whether an account exists.
-const DUMMY_PASSWORD_HASH = bcrypt.hashSync('timing-attack-mitigation', env.BCRYPT_SALT_ROUNDS);
 
 export interface UserDto {
   id: string;
@@ -55,7 +51,8 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
     throw HttpError.conflict('A user with this email already exists');
   }
 
-  const passwordHash = await bcrypt.hash(input.password, env.BCRYPT_SALT_ROUNDS);
+  // Only the bcrypt hash is stored, never the password itself.
+  const passwordHash = await hashPassword(input.password);
   try {
     // Public registration always creates customers; admins are provisioned by the seed.
     const user = await users.save(users.create({ email: input.email, passwordHash, role: 'customer' }));
@@ -76,7 +73,7 @@ export async function login(input: LoginInput): Promise<AuthResult> {
     .where('user.email = :email', { email: input.email })
     .getOne();
 
-  const passwordMatches = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+  const passwordMatches = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
   if (!user || !passwordMatches) {
     throw HttpError.unauthorized('Invalid email or password');
   }
