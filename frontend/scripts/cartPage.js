@@ -202,14 +202,17 @@ function applyPromoCode(){
     promocodeTextInfo.classList.add("text-[#F54900]");
     promocodeTextInfo.textContent = `Promo code applied! You saved ${PROMOCODE.value}%`;
 
-    if (document.getElementById("price-value-discount")) {
-        return; // The discount row is already shown.
+    const existingLabel = document.getElementById("discount-label");
+    if (existingLabel) {
+        // The discount row is already shown: only its percentage changes.
+        existingLabel.textContent = `Discount (${PROMOCODE.value}%)`;
+        return;
     }
     const cartPriceContainer = document.getElementById("cart-price-container");
     const discountDiv = document.createElement("div");
     discountDiv.className = "flex justify-between text-[#F54900]";
     discountDiv.innerHTML = `
-        <span>Discount (${PROMOCODE.value}%)</span>
+        <span id="discount-label">Discount (${PROMOCODE.value}%)</span>
         <span class="price-value" id="price-value-discount"></span>
     `;
     cartPriceContainer.appendChild(discountDiv);
