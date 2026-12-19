@@ -25,7 +25,12 @@ const idParam = (description: string) => ({
 });
 
 const productInputProperties = {
-  title: { type: 'string', maxLength: 200, description: 'Plain text: <, > and " are not allowed', example: 'Concrete Mixer' },
+  title: {
+    type: 'string',
+    maxLength: 200,
+    description: 'Plain text: <, > and " and HTML character references (&lt;, &#60;) are not allowed',
+    example: 'Concrete Mixer',
+  },
   description: {
     type: 'string',
     maxLength: 5000,

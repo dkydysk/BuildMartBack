@@ -54,10 +54,12 @@ const ICON_PATHS = {
 const money = value => `$${Number(value).toFixed(2)}`;
 
 // Same look as Utils.showNotification (styles/index.css), but the text is never parsed as HTML.
-function notify(message) {
+function notify(message, kind = "success") {
     const container = $("notification-container");
     const notification = element("div", "my-notification");
-    notification.innerHTML = '<svg class="notification-success-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/></svg>';
+    notification.innerHTML = kind === "error"
+        ? '<svg class="tw:size-5 tw:shrink-0 tw:text-[#C10007]" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clip-rule="evenodd"/></svg>'
+        : '<svg class="notification-success-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/></svg>';
     notification.append(element("div", "notification-message", message));
     container.append(notification);
     setTimeout(() => {
@@ -297,6 +299,11 @@ function bumpToken(modal) {
     }
 }
 
+function resetDeleteControls() {
+    $("confirm-delete").disabled = false;
+    $("delete-spinner").classList.add("tw:hidden");
+}
+
 function openModal(modal, trigger) {
     bumpToken(modal);
     state.lastFocus = trigger || document.activeElement;
@@ -310,6 +317,9 @@ function closeModal(modal) {
     }
     bumpToken(modal);
     modal.classList.add("tw:hidden");
+    if (modal.id === "delete-modal") {
+        state.deleting = null;
+    }
     if ($("product-modal").classList.contains("tw:hidden") && $("delete-modal").classList.contains("tw:hidden")) {
         document.body.classList.remove("tw:overflow-hidden");
     }
@@ -537,6 +547,11 @@ async function openProductModal(id, trigger) {
     $("product-modal-subtitle").textContent = editing ? `Product #${id}` : "Fill in the product details shown in the store.";
     $("save-label").textContent = editing ? "Save changes" : "Create product";
     fillForm(null);
+    resetSaveControls();
+    setUploading(false);
+    state.relatedOptions = [];
+    $("related-list").replaceChildren(element("p", "tw:px-4 tw:py-6 tw:text-center tw:text-sm tw:text-[#6A7282]", "Loading products…"));
+    updateRelatedCounter();
     openModal($("product-modal"), trigger);
     const token = state.productModalToken;
     const setDisabled = disabled => $("product-form").querySelectorAll("input, textarea, button[type=submit]").forEach(control => { control.disabled = disabled; });
@@ -558,6 +573,7 @@ async function openProductModal(id, trigger) {
             return; // The modal was closed or reopened for another product meanwhile.
         }
         fillForm(product);
+        updateRelatedCounter();
         setDisabled(false);
     }
     loadRelatedOptions(token);
@@ -669,12 +685,18 @@ $("product-form").addEventListener("submit", async event => {
         }
         await Promise.all([loadProducts(), loadStats()]);
     } catch (error) {
-        if (!handleAuthError(error) && token === state.productModalToken) {
+        if (handleAuthError(error)) {
+            return;
+        }
+        if (token === state.productModalToken) {
             showServerErrors(error);
+        } else {
+            notify(`Could not save “${product.title}”: ${error.message}`, "error");
         }
     } finally {
-        saveButton.disabled = false;
-        $("save-spinner").classList.add("tw:hidden");
+        if (token === state.productModalToken) {
+            resetSaveControls();
+        }
     }
 });
 
@@ -708,6 +730,11 @@ $("image-url").addEventListener("keydown", event => {
         $("add-image-url").click();
     }
 });
+
+function resetSaveControls() {
+    $("save-product").disabled = false;
+    $("save-spinner").classList.add("tw:hidden");
+}
 
 function setUploading(uploading) {
     $("upload-icon").classList.toggle("tw:hidden", uploading);
@@ -756,7 +783,9 @@ $("image-files").addEventListener("change", async event => {
         };
         setFieldError("images", messages[error.status] || error.message);
     } finally {
-        setUploading(false);
+        if (token === state.productModalToken) {
+            setUploading(false);
+        }
     }
 });
 
@@ -775,6 +804,7 @@ function openDeleteModal(product, trigger) {
     state.deleting = product;
     $("delete-product-name").textContent = `“${product.title}”`;
     $("delete-error").classList.add("tw:hidden");
+    resetDeleteControls();
     openModal($("delete-modal"), trigger);
     $("confirm-delete").focus();
 }
@@ -806,10 +836,10 @@ $("confirm-delete").addEventListener("click", async () => {
             $("delete-error").classList.remove("tw:hidden");
         }
     } finally {
-        button.disabled = false;
-        $("delete-spinner").classList.add("tw:hidden");
-        if (state.deleting === product) {
-            state.deleting = null;
+        // A newer delete dialog manages its own button; the product stays selected after an
+        // error so the admin can simply retry.
+        if (token === state.deleteModalToken || $("delete-modal").classList.contains("tw:hidden")) {
+            resetDeleteControls();
         }
     }
 });
