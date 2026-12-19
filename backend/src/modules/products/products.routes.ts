@@ -14,6 +14,10 @@ export const productsRouter = Router();
 
 const adminOnly = [authenticate, authorize('admin')];
 
+// X-Cache shows whether Redis answered (HIT) or PostgreSQL (MISS). no-cache makes browsers
+// re-check every time, so after an admin change nobody sees an old copy from the browser cache.
+const cacheHeaders = (cache: string) => ({ 'X-Cache': cache, 'Cache-Control': 'no-cache' });
+
 // The catalog is public: guests and customers can browse, search and filter.
 productsRouter.get('/', async (req, res) => {
   const query = validate(listProductsQuerySchema, req.query);
@@ -21,18 +25,18 @@ productsRouter.get('/', async (req, res) => {
   const { value, cache } = await cached(`products?${canonicalQueryString(query)}`, () =>
     productsService.listProducts(query),
   );
-  res.set('X-Cache', cache).json(value);
+  res.set(cacheHeaders(cache)).json(value);
 });
 
 productsRouter.get('/categories', async (_req, res) => {
   const { value, cache } = await cached('products/categories', () => productsService.listCategories());
-  res.set('X-Cache', cache).json(value);
+  res.set(cacheHeaders(cache)).json(value);
 });
 
 productsRouter.get('/:id', async (req, res) => {
   const { id } = validate(productIdParamsSchema, req.params);
   const { value, cache } = await cached(`products/${id}`, () => productsService.getProduct(id));
-  res.set('X-Cache', cache).json(value);
+  res.set(cacheHeaders(cache)).json(value);
 });
 
 productsRouter.post('/', ...adminOnly, async (req, res) => {

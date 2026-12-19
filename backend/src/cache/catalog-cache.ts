@@ -1,4 +1,4 @@
-import { env } from '../config/env';
+import { env, isTest } from '../config/env';
 import { getRedis, isRedisReady } from './redis';
 
 const PAGES_PREFIX = 'catalog:pages';
@@ -80,14 +80,17 @@ export async function invalidateCatalogCache(): Promise<void> {
   }
   try {
     const redis = getRedis();
-    await redis.incr(VERSION_KEY);
+    const version = await redis.incr(VERSION_KEY);
 
+    let removed = 0;
     let cursor = '0';
     do {
       const [next, keys] = await redis.scan(cursor, 'MATCH', `${PAGES_PREFIX}:*`, 'COUNT', 200);
       cursor = next;
-      if (keys.length > 0) await redis.unlink(...keys);
+      if (keys.length > 0) removed += await redis.unlink(...keys);
     } while (cursor !== '0');
+
+    if (!isTest) console.log(`Catalog cache invalidated: ${removed} cached responses removed, generation v${version}`);
   } catch (error) {
     console.warn('Catalog cache invalidation failed:', (error as Error).message);
     if (!isRedisReady()) invalidateOnReconnect();
