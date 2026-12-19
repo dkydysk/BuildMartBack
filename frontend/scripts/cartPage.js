@@ -1,4 +1,6 @@
-import * as Api from "./apiService.js";
+import * as Cart from "./cart.js";
+import { readCart } from "./cartStorage.js";
+import { getSession } from "./session.js";
 import * as Utils from "./utils.js";
 
 let PROMOCODE = null;
@@ -153,31 +155,45 @@ function calculateTotal(cart) {
     return total;
 }
 
+// Every change is saved through cart.js (browser cart for guests, server cart for signed-in
+// users). If the server refuses it (e.g. not enough stock) the page reloads the real cart.
+function saveChange(update){
+    update.then(saved => {
+        if (!saved) {
+            reloadCart();
+        }
+    });
+}
+
+async function reloadCart(){
+    DATA = await Cart.loadCartView();
+    if (checkIfCartNull(DATA.productQuantity)) {
+        renderCartItems(DATA);
+        updatePrices(DATA);
+    }
+    updateCartBadge();
+}
+
 function addToCart(productId){
-    let cart = JSON.parse(localStorage.getItem("cart")) || {};
     DATA.productQuantity[productId] += 1;
-    cart[productId] = DATA.productQuantity[productId];
-    localStorage.setItem("cart", JSON.stringify(cart));
+    saveChange(Cart.setQuantity(productId, DATA.productQuantity[productId]));
 }
 
 function reduceToCart(productId){
-    let cart = JSON.parse(localStorage.getItem("cart")) || {};
     DATA.productQuantity[productId] -= 1;
-    cart[productId] = DATA.productQuantity[productId];
     if (DATA.productQuantity[productId] <= 0) {
         delete DATA.productQuantity[productId];
-        delete cart[productId];
         DATA.products = DATA.products.filter(product => (product.id !== productId));
+        saveChange(Cart.removeFromCart(productId));
+        return;
     }
-    localStorage.setItem("cart", JSON.stringify(cart));
+    saveChange(Cart.setQuantity(productId, DATA.productQuantity[productId]));
 }
 
 function deleteFromCart(productId){
-    let cart = JSON.parse(localStorage.getItem("cart")) || {};
     delete DATA.productQuantity[productId];
-    delete cart[productId];
     DATA.products = DATA.products.filter(product => (product.id !== productId));
-    localStorage.setItem("cart", JSON.stringify(cart));
+    saveChange(Cart.removeFromCart(productId));
 }
 
 function applyPromoCode(){
@@ -186,6 +202,9 @@ function applyPromoCode(){
     promocodeTextInfo.classList.add("text-[#F54900]");
     promocodeTextInfo.textContent = `Promo code applied! You saved ${PROMOCODE.value}%`;
 
+    if (document.getElementById("price-value-discount")) {
+        return; // The discount row is already shown.
+    }
     const cartPriceContainer = document.getElementById("cart-price-container");
     const discountDiv = document.createElement("div");
     discountDiv.className = "flex justify-between text-[#F54900]";
@@ -208,26 +227,40 @@ document.getElementById("promocode-button").addEventListener("click", async func
     updatePrices(DATA);
 });
 
+// Placing an order is for customers: guests are asked to sign in first (their cart is kept
+// and moved to the account).
 document.getElementById("checkout-button").addEventListener("click", async function() {
-    localStorage.removeItem("cart");
-    window.location.href = "/index.html";
+    if (!getSession()) {
+        window.location.href = "login.html?next=cart.html&reason=checkout";
+        return;
+    }
+    this.disabled = true;
+    await Cart.clearCart();
+    Utils.showNotification("Thank you! Your order has been placed.");
+    setTimeout(() => {
+        window.location.href = "/index.html";
+    }, 1500);
 });
 
+// Guests: the code is only checked; signed-in users: it is applied to their cart on the server.
 async function getByCode(code){
-    const data = await Api.getByCode(code);
+    const data = await Cart.applyPromo(code);
     return data;
 }
 
-async function getCart(data){
-    DATA = await Api.getCart(data);
-}
-
 async function initCartPage(){
-    const cartData = checkIfCartNull(JSON.parse(localStorage.getItem("cart")) || {});
+    // A signed-in user's cart may contain items added on another device: always ask the server.
+    const cartData = getSession() ? true : checkIfCartNull(readCart());
     if(cartData){
-        await getCart(cartData);
-        renderCartItems(DATA);
-        updatePrices(DATA);
+        DATA = await Cart.loadCartView();
+        if (checkIfCartNull(DATA.productQuantity)) {
+            renderCartItems(DATA);
+            if (DATA.promo) {
+                PROMOCODE = DATA.promo;
+                applyPromoCode();
+            }
+            updatePrices(DATA);
+        }
         updateCartBadge();
     }
     Utils.initMobileHeader();
