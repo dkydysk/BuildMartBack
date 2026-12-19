@@ -253,7 +253,7 @@ export class ApiError extends Error {
     }
 }
 
-async function send(path, { method = "GET", body, token, formData } = {}) {
+async function send(path, { method = "GET", body, token, formData, keepalive = false } = {}) {
     const headers = {};
     if (token) {
         headers.Authorization = `Bearer ${token}`;
@@ -268,7 +268,8 @@ async function send(path, { method = "GET", body, token, formData } = {}) {
 
     let response;
     try {
-        response = await fetch(`${url}${path}`, { method, headers, body: payload });
+        // keepalive lets cart updates finish even if the user navigates away right after clicking.
+        response = await fetch(`${url}${path}`, { method, headers, body: payload, keepalive });
     } catch (error) {
         throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
     }
@@ -324,4 +325,29 @@ export function uploadImages(token, files) {
     const formData = new FormData();
     files.forEach(file => formData.append("images", file));
     return send("/api/media/images", { method: "POST", formData, token });
+}
+
+// Personal cart of the signed-in user (stored on the server, one per account).
+export function getServerCart(token) {
+    return send("/api/cart", { token });
+}
+
+export function addCartItem(token, productId, quantity) {
+    return send("/api/cart/items", { method: "POST", body: { product_id: productId, quantity }, token, keepalive: true });
+}
+
+export function updateCartItem(token, itemId, quantity) {
+    return send(`/api/cart/items/${encodeURIComponent(itemId)}`, { method: "PATCH", body: { quantity }, token, keepalive: true });
+}
+
+export function removeCartItem(token, itemId) {
+    return send(`/api/cart/items/${encodeURIComponent(itemId)}`, { method: "DELETE", token, keepalive: true });
+}
+
+export function clearServerCart(token) {
+    return send("/api/cart", { method: "DELETE", token, keepalive: true });
+}
+
+export function applyCartPromo(token, code) {
+    return send("/api/cart/apply-promo", { method: "POST", body: { code }, token });
 }
