@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin panel – BuildMart</title>
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../styles/index.css">
+    <link rel="stylesheet" href="../styles/account.css">
+</head>
+<body>
+<div class="min-h-screen flex flex-col">
+    <header class="sticky top-0 z-100  border-b border-[#E5E7EB] bg-white">
+        <div class="max-w-7xl mx-auto px-4 md:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 md:h-20 gap-4">
+                <a class="flex items-center flex-shrink-0 gap-2" href="index.html">
+                    <div class="flex items-center justify-center size-10 rounded-[10px] bg-[#F54900]">
+                        <span class="text-white font-bold text-xl ">BM</span>
+                    </div>
+                    <span class="hidden lg:block text-xl font-bold text-[#101828]">BuildMart</span>
+                </a>
+                <nav class="hidden md:flex items-center gap-8 ">
+                    <a class="text-[#364153] hover:text-[#F54900] transition-colors" href="index.html">Products</a>
+                    <a class="text-[#364153] hover:text-[#F54900] transition-colors" href="categories.html">Categories</a>
+                    <a class="text-[#364153] hover:text-[#F54900] transition-colors" href="deals.html">Deals</a>
+                    <a class="text-[#364153] hover:text-[#F54900] transition-colors" href="about.html">About</a>
+                </nav>
+                <div class="hidden md:flex flex-1 items-center max-w-md">
+                    <div class="relative w-full">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 text-[#99A1AF] absolute left-3 top-1/2 -translate-y-1/2">
+                            <path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>
+                        </svg>
+                        <input type="text" placeholder="Search products..." class="w-full pl-10 py-2 pr-4 border border-[#D1D5DC] rounded-[10px] focus:outline-none  focus:ring-2 focus:ring-[#F54900] focus:border-transparent">
+                    </div>
+                </div>
+                <div class="flex items-center flex-shrink-0 gap-3">
+                    <button id="search-btn" class="p-2 text-[#99A1AF] hover:text-[#F54900] transition-colors md:hidden">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 ">
+                            <path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>
+                        </svg>
+                    </button>
+                    <div id="account-menu" class="relative flex">
+                        <a id="account-button" class="relative p-2 text-[#99A1AF] hover:text-[#F54900] transition-colors" href="login.html" aria-label="Sign in">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 ">
+                                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                            </svg>
+                        </a>
+                    </div>
+                    <a class="relative p-2 text-[#99A1AF] hover:text-[#F54900] transition-colors" href="cart.html">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 "><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>
+                            <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
+                        </svg>
+                        <span id="cart-quantity-text" style="display: none" class="absolute flex items-center justify-center -top-1 -right-1 bg-[#F54900] text-white text-xs size-5 rounded-full">
+                    0
+                    </span>
+                    </a>
+                    <button id="burger-btn" class="p-2 text-[#99A1AF] hover:text-[#F54900] transition-colors md:hidden">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 "><path d="M4 5h16"/>
+                            <path d="M4 12h16"/><path d="M4 19h16"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+    <div id="mobile-search" class="hidden border-b border-[#E5E7EB] bg-white px-4 py-3">
+        <input type="text" placeholder="Search products..."
+               class="w-full py-2 px-4 border border-[#D1D5DC] rounded-[10px] focus:outline-none focus:ring-2 focus:ring-[#F54900]">
+    </div>
+    <div id="mobile-menu" class="hidden bg-white border-b border-[#E5E7EB] px-4 py-4">
+        <nav class="flex flex-col gap-4 text-lg">
+            <a class="text-[#364153] hover:text-[#F54900]" href="index.html">Products</a>
+            <a class="text-[#364153] hover:text-[#F54900]" href="categories.html">Categories</a>
+            <a class="text-[#364153] hover:text-[#F54900]" href="deals.html">Deals</a>
+            <a class="text-[#364153] hover:text-[#F54900]" href="about.html">About</a>
+        </nav>
+    </div>
+    <main class="tw:flex-1 tw:bg-[#F9FAFB] tw:text-[#4A5565]">
+        <div class="tw:max-w-7xl tw:mx-auto tw:px-4 tw:md:px-6 tw:lg:px-8 tw:py-8 tw:md:py-10">
+
+            <section id="admin-loading" class="tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-3 tw:py-32 tw:text-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="tw:size-8 tw:animate-spin tw:text-[#F54900]">
+                    <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="tw:opacity-25"/><path fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z" class="tw:opacity-75"/>
+                </svg>
+                Checking access…
+            </section>
+
+            <section id="admin-denied" class="tw:hidden tw:mx-auto tw:max-w-md tw:py-24 tw:text-center">
+                <div class="tw:mx-auto tw:mb-4 tw:flex tw:size-14 tw:items-center tw:justify-center tw:rounded-full tw:bg-[#FEF2F2] tw:text-[#C10007]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-7"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </div>
+                <h1 class="tw:text-2xl tw:font-bold tw:text-[#101828]">Admin access required</h1>
+                <p class="tw:mt-2">Your account does not have permission to manage the catalog.</p>
+                <div class="tw:mt-6 tw:flex tw:flex-col tw:sm:flex-row tw:items-center tw:justify-center tw:gap-3">
+                    <a href="login.html?next=admin.html" id="switch-account" class="tw:w-full tw:sm:w-auto tw:px-5 tw:py-2.5 tw:text-sm tw:font-medium tw:text-white tw:bg-[#F54900] tw:hover:bg-[#b53600] tw:rounded-lg tw:transition">Sign in as administrator</a>
+                    <a href="index.html" class="tw:w-full tw:sm:w-auto tw:px-5 tw:py-2.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:border tw:border-[#D1D5DC] tw:hover:bg-white tw:rounded-lg tw:transition">Back to the store</a>
+                </div>
+            </section>
+
+            <div id="admin-app" class="tw:hidden">
+                <div class="tw:flex tw:flex-col tw:gap-4 tw:md:flex-row tw:md:items-end tw:md:justify-between tw:mb-8">
+                    <div>
+                        <p class="tw:text-sm tw:font-semibold tw:uppercase tw:tracking-wide tw:text-[#F54900]">Admin panel</p>
+                        <h1 class="tw:mt-1 tw:text-3xl tw:md:text-4xl tw:font-bold tw:text-[#101828]">Catalog management</h1>
+                        <p class="tw:mt-2 tw:text-sm">Signed in as <span id="admin-email" class="tw:font-medium tw:text-[#101828]"></span></p>
+                    </div>
+                    <button type="button" id="add-product" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:px-5 tw:py-2.5 tw:text-sm tw:font-medium tw:text-white tw:bg-[#F54900] tw:hover:bg-[#b53600] tw:rounded-lg tw:shadow-sm tw:transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-4"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                        Add product
+                    </button>
+                </div>
+
+                <div class="tw:grid tw:grid-cols-1 tw:sm:grid-cols-3 tw:gap-4 tw:mb-8">
+                    <div class="tw:flex tw:items-center tw:gap-4 tw:p-5 tw:bg-white tw:border tw:border-[#E5E7EB] tw:rounded-[14px] tw:shadow-sm">
+                        <div class="tw:flex tw:size-11 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-[10px] tw:bg-[#FFEDD4] tw:text-[#F54900]">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-5"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/></svg>
+                        </div>
+                        <div>
+                            <p class="tw:text-sm">Products</p>
+                            <p id="stat-products" class="tw:text-2xl tw:font-bold tw:text-[#101828]">–</p>
+                        </div>
+                    </div>
+                    <div class="tw:flex tw:items-center tw:gap-4 tw:p-5 tw:bg-white tw:border tw:border-[#E5E7EB] tw:rounded-[14px] tw:shadow-sm">
+                        <div class="tw:flex tw:size-11 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-[10px] tw:bg-[#DBEAFE] tw:text-[#155DFC]">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-5"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                        </div>
+                        <div>
+                            <p class="tw:text-sm">Categories</p>
+                            <p id="stat-categories" class="tw:text-2xl tw:font-bold tw:text-[#101828]">–</p>
+                        </div>
+                    </div>
+                    <div class="tw:flex tw:items-center tw:gap-4 tw:p-5 tw:bg-white tw:border tw:border-[#E5E7EB] tw:rounded-[14px] tw:shadow-sm">
+                        <div class="tw:flex tw:size-11 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-[10px] tw:bg-[#DCFCE7] tw:text-[#00A63E]">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-5"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>
+                        </div>
+                        <div>
+                            <p class="tw:text-sm">On sale</p>
+                            <p id="stat-deals" class="tw:text-2xl tw:font-bold tw:text-[#101828]">–</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tw:bg-white tw:border tw:border-[#E5E7EB] tw:rounded-[14px] tw:shadow-sm tw:overflow-hidden">
+                    <div class="tw:flex tw:flex-col tw:gap-3 tw:p-4 tw:md:flex-row tw:md:items-center tw:border-b tw:border-[#E5E7EB]">
+                        <div class="tw:relative tw:flex-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-5 tw:text-[#99A1AF] tw:absolute tw:left-3 tw:top-1/2 tw:-translate-y-1/2"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+                            <input id="admin-search" type="search" placeholder="Search by title or description…" aria-label="Search products"
+                                   class="tw:w-full tw:pl-10 tw:pr-4 tw:py-2 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                        </div>
+                        <select id="admin-category" aria-label="Filter by category" class="tw:px-3 tw:py-2 tw:text-[#101828] tw:bg-white tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                            <option value="">All categories</option>
+                        </select>
+                        <select id="admin-sort" aria-label="Sort products" class="tw:px-3 tw:py-2 tw:text-[#101828] tw:bg-white tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                            <option value="created_at:desc">Newest first</option>
+                            <option value="title:asc">Name (A-Z)</option>
+                            <option value="title:desc">Name (Z-A)</option>
+                            <option value="price:asc">Price (Low to High)</option>
+                            <option value="price:desc">Price (High to Low)</option>
+                            <option value="rating:desc">Top rated</option>
+                        </select>
+                    </div>
+
+                    <div class="tw:overflow-x-auto">
+                        <table class="tw:w-full tw:min-w-[760px] tw:text-sm">
+                            <thead class="tw:bg-[#F9FAFB] tw:text-left tw:text-xs tw:font-semibold tw:uppercase tw:tracking-wide tw:text-[#6A7282]">
+                                <tr>
+                                    <th scope="col" class="tw:px-6 tw:py-3">Product</th>
+                                    <th scope="col" class="tw:px-6 tw:py-3">Category</th>
+                                    <th scope="col" class="tw:px-6 tw:py-3">Price</th>
+                                    <th scope="col" class="tw:px-6 tw:py-3">Stock</th>
+                                    <th scope="col" class="tw:px-6 tw:py-3">Rating</th>
+                                    <th scope="col" class="tw:px-6 tw:py-3 tw:text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="products-body" class="tw:divide-y tw:divide-[#E5E7EB]"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="table-state" class="tw:hidden tw:flex-col tw:items-center tw:gap-3 tw:px-6 tw:py-16 tw:text-center"></div>
+
+                    <div class="tw:flex tw:flex-col tw:gap-3 tw:px-4 tw:md:px-6 tw:py-4 tw:border-t tw:border-[#E5E7EB] tw:sm:flex-row tw:sm:items-center tw:sm:justify-between">
+                        <p id="pagination-info" class="tw:text-sm"></p>
+                        <div class="tw:flex tw:items-center tw:gap-2">
+                            <button type="button" id="prev-page" class="tw:px-3 tw:py-1.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:border tw:border-[#D1D5DC] tw:rounded-lg tw:hover:bg-[#F9FAFB] tw:transition tw:disabled:opacity-40 tw:disabled:cursor-not-allowed">Previous</button>
+                            <span id="page-indicator" class="tw:px-2 tw:text-sm tw:text-[#101828]"></span>
+                            <button type="button" id="next-page" class="tw:px-3 tw:py-1.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:border tw:border-[#D1D5DC] tw:rounded-lg tw:hover:bg-[#F9FAFB] tw:transition tw:disabled:opacity-40 tw:disabled:cursor-not-allowed">Next</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="notification-container" class="notification-container"></div>
+    </main>
+
+    <div id="product-modal" class="tw:hidden tw:fixed tw:inset-0 tw:z-[200] tw:overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+        <div class="tw:fixed tw:inset-0 tw:bg-[#101828]/50" data-close-modal></div>
+        <div class="tw:relative tw:flex tw:min-h-full tw:items-start tw:justify-center tw:p-4 tw:sm:p-8">
+            <form id="product-form" class="tw:relative tw:w-full tw:max-w-3xl tw:bg-white tw:rounded-[14px] tw:shadow-xl" novalidate>
+                <div class="tw:flex tw:items-center tw:justify-between tw:gap-4 tw:px-6 tw:py-5 tw:border-b tw:border-[#E5E7EB]">
+                    <div>
+                        <h2 id="product-modal-title" class="tw:text-xl tw:font-bold tw:text-[#101828]">Add product</h2>
+                        <p id="product-modal-subtitle" class="tw:text-sm">Fill in the product details shown in the store.</p>
+                    </div>
+                    <button type="button" data-close-modal aria-label="Close" class="tw:p-2 tw:text-[#99A1AF] tw:hover:text-[#101828] tw:rounded-lg tw:hover:bg-[#F3F4F6] tw:transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-5"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
+
+                <div class="tw:flex tw:flex-col tw:gap-8 tw:px-6 tw:py-6">
+                    <div id="product-form-error" role="alert" class="tw:hidden tw:rounded-[10px] tw:border tw:border-[#FFC9C9] tw:bg-[#FEF2F2] tw:px-4 tw:py-3 tw:text-sm tw:text-[#C10007]"></div>
+
+                    <section class="tw:flex tw:flex-col tw:gap-4">
+                        <h3 class="tw:text-sm tw:font-semibold tw:uppercase tw:tracking-wide tw:text-[#6A7282]">Basic information</h3>
+                        <div class="tw:flex tw:flex-col tw:gap-1.5">
+                            <label for="field-title" class="tw:text-sm tw:font-medium tw:text-[#364153]">Title</label>
+                            <input id="field-title" maxlength="200" required class="tw:w-full tw:px-4 tw:py-2.5 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                            <p data-error-for="title" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                        </div>
+                        <div class="tw:flex tw:flex-col tw:gap-1.5">
+                            <label for="field-category" class="tw:text-sm tw:font-medium tw:text-[#364153]">Category</label>
+                            <input id="field-category" list="category-options" maxlength="100" required placeholder="e.g. Wood & Lumber" class="tw:w-full tw:px-4 tw:py-2.5 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                            <datalist id="category-options"></datalist>
+                            <p data-error-for="category" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                        </div>
+                        <div class="tw:flex tw:flex-col tw:gap-1.5">
+                            <label for="field-description" class="tw:text-sm tw:font-medium tw:text-[#364153]">Description</label>
+                            <textarea id="field-description" rows="4" maxlength="5000" required class="tw:w-full tw:px-4 tw:py-2.5 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent"></textarea>
+                            <p data-error-for="description" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                        </div>
+                    </section>
+
+                    <section class="tw:flex tw:flex-col tw:gap-4">
+                        <h3 class="tw:text-sm tw:font-semibold tw:uppercase tw:tracking-wide tw:text-[#6A7282]">Price &amp; stock</h3>
+                        <div class="tw:grid tw:grid-cols-2 tw:md:grid-cols-4 tw:gap-4">
+                            <div class="tw:flex tw:flex-col tw:gap-1.5">
+                                <label for="field-price" class="tw:text-sm tw:font-medium tw:text-[#364153]">Price, $</label>
+                                <input id="field-price" type="number" min="0.01" step="0.01" inputmode="decimal" required class="tw:w-full tw:px-4 tw:py-2.5 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                                <p data-error-for="price" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                            </div>
+                            <div class="tw:flex tw:flex-col tw:gap-1.5">
+                                <label for="field-discount" class="tw:text-sm tw:font-medium tw:text-[#364153]">Discount, %</label>
+                                <input id="field-discount" type="number" min="0" max="100" step="1" value="0" class="tw:w-full tw:px-4 tw:py-2.5 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                                <p data-error-for="discount" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                            </div>
+                            <div class="tw:flex tw:flex-col tw:gap-1.5">
+                                <label for="field-stock" class="tw:text-sm tw:font-medium tw:text-[#364153]">In stock</label>
+                                <input id="field-stock" type="number" min="0" step="1" value="0" class="tw:w-full tw:px-4 tw:py-2.5 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                                <p data-error-for="stock_quantity" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                            </div>
+                            <div class="tw:flex tw:flex-col tw:gap-1.5">
+                                <label for="field-rating" class="tw:text-sm tw:font-medium tw:text-[#364153]">Rating (0–5)</label>
+                                <input id="field-rating" type="number" min="0" max="5" step="0.1" value="0" class="tw:w-full tw:px-4 tw:py-2.5 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                                <p data-error-for="rating" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="tw:flex tw:flex-col tw:gap-4">
+                        <div class="tw:flex tw:items-center tw:justify-between tw:gap-4">
+                            <h3 class="tw:text-sm tw:font-semibold tw:uppercase tw:tracking-wide tw:text-[#6A7282]">Images</h3>
+                            <span id="images-counter" class="tw:text-xs tw:font-medium"></span>
+                        </div>
+                        <div id="images-list" class="tw:grid tw:grid-cols-3 tw:sm:grid-cols-5 tw:gap-3"></div>
+                        <div class="tw:flex tw:flex-col tw:gap-3 tw:sm:flex-row">
+                            <label id="upload-label" class="tw:inline-flex tw:cursor-pointer tw:items-center tw:justify-center tw:gap-2 tw:px-4 tw:py-2.5 tw:text-sm tw:font-medium tw:text-[#F54900] tw:border tw:border-dashed tw:border-[#F54900] tw:rounded-[10px] tw:hover:bg-[#FFF7ED] tw:transition">
+                                <svg id="upload-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+                                <svg id="upload-spinner" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="tw:hidden tw:size-4 tw:animate-spin"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="tw:opacity-25"/><path fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z" class="tw:opacity-75"/></svg>
+                                <span id="upload-text">Upload to Cloudinary</span>
+                                <input id="image-files" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" multiple class="tw:sr-only">
+                            </label>
+                            <div class="tw:flex tw:flex-1 tw:gap-2">
+                                <input id="image-url" type="url" placeholder="…or paste an image URL" aria-label="Image URL" class="tw:w-full tw:min-w-0 tw:px-4 tw:py-2.5 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                                <button type="button" id="add-image-url" class="tw:shrink-0 tw:px-4 tw:py-2.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:hover:bg-[#F9FAFB] tw:transition">Add</button>
+                            </div>
+                        </div>
+                        <p class="tw:text-xs tw:text-[#6A7282]">At least 3 images for the product gallery. The first image is used on product cards. JPEG, PNG, WebP, AVIF or GIF up to 5 MB.</p>
+                        <p data-error-for="images" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                    </section>
+
+                    <section class="tw:flex tw:flex-col tw:gap-4">
+                        <div class="tw:flex tw:items-center tw:justify-between tw:gap-4">
+                            <h3 class="tw:text-sm tw:font-semibold tw:uppercase tw:tracking-wide tw:text-[#6A7282]">Technical specifications</h3>
+                            <button type="button" id="add-spec" class="tw:inline-flex tw:items-center tw:gap-1 tw:text-sm tw:font-medium tw:text-[#F54900] tw:hover:text-[#b53600] tw:transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-4"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                                Add row
+                            </button>
+                        </div>
+                        <div id="specs-list" class="tw:flex tw:flex-col tw:gap-2"></div>
+                        <p data-error-for="specifications" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                    </section>
+
+                    <section class="tw:flex tw:flex-col tw:gap-4">
+                        <div class="tw:flex tw:items-center tw:justify-between tw:gap-4">
+                            <h3 class="tw:text-sm tw:font-semibold tw:uppercase tw:tracking-wide tw:text-[#6A7282]">Related products</h3>
+                            <span id="related-counter" class="tw:text-xs tw:font-medium"></span>
+                        </div>
+                        <input id="related-search" type="search" placeholder="Filter products…" aria-label="Filter related products" class="tw:w-full tw:px-4 tw:py-2 tw:text-[#101828] tw:border tw:border-[#D1D5DC] tw:rounded-[10px] tw:focus:outline-none tw:focus:ring-2 tw:focus:ring-[#F54900] tw:focus:border-transparent">
+                        <div id="related-list" class="tw:max-h-56 tw:overflow-y-auto tw:rounded-[10px] tw:border tw:border-[#E5E7EB] tw:divide-y tw:divide-[#E5E7EB]"></div>
+                        <p data-error-for="related_product_ids" class="tw:hidden tw:text-xs tw:text-[#C10007]"></p>
+                    </section>
+                </div>
+
+                <div class="tw:flex tw:flex-col-reverse tw:gap-3 tw:px-6 tw:py-4 tw:bg-[#F9FAFB] tw:border-t tw:border-[#E5E7EB] tw:rounded-b-[14px] tw:sm:flex-row tw:sm:justify-end">
+                    <button type="button" data-close-modal class="tw:px-5 tw:py-2.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:bg-white tw:border tw:border-[#D1D5DC] tw:rounded-lg tw:hover:bg-[#F3F4F6] tw:transition">Cancel</button>
+                    <button type="submit" id="save-product" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:px-5 tw:py-2.5 tw:text-sm tw:font-medium tw:text-white tw:bg-[#F54900] tw:hover:bg-[#b53600] tw:rounded-lg tw:transition tw:disabled:opacity-60 tw:disabled:cursor-not-allowed">
+                        <svg id="save-spinner" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="tw:hidden tw:size-4 tw:animate-spin"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="tw:opacity-25"/><path fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z" class="tw:opacity-75"/></svg>
+                        <span id="save-label">Create product</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="delete-modal" class="tw:hidden tw:fixed tw:inset-0 tw:z-[200] tw:overflow-y-auto" role="alertdialog" aria-modal="true" aria-labelledby="delete-modal-title" aria-describedby="delete-modal-text">
+        <div class="tw:fixed tw:inset-0 tw:bg-[#101828]/50" data-close-modal></div>
+        <div class="tw:relative tw:flex tw:min-h-full tw:items-center tw:justify-center tw:p-4">
+            <div class="tw:relative tw:w-full tw:max-w-md tw:bg-white tw:rounded-[14px] tw:shadow-xl tw:p-6">
+                <div class="tw:flex tw:gap-4">
+                    <div class="tw:flex tw:size-11 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:bg-[#FEF2F2] tw:text-[#C10007]">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-5"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                    </div>
+                    <div class="tw:min-w-0">
+                        <h2 id="delete-modal-title" class="tw:text-lg tw:font-bold tw:text-[#101828]">Delete product?</h2>
+                        <p id="delete-modal-text" class="tw:mt-1 tw:text-sm">
+                            <span id="delete-product-name" class="tw:font-semibold tw:text-[#101828] tw:break-words"></span>
+                            will disappear from the catalog and be removed from customers' carts.
+                        </p>
+                        <p id="delete-error" class="tw:hidden tw:mt-3 tw:text-sm tw:text-[#C10007]"></p>
+                    </div>
+                </div>
+                <div class="tw:mt-6 tw:flex tw:flex-col-reverse tw:gap-3 tw:sm:flex-row tw:sm:justify-end">
+                    <button type="button" data-close-modal class="tw:px-5 tw:py-2.5 tw:text-sm tw:font-medium tw:text-[#364153] tw:bg-white tw:border tw:border-[#D1D5DC] tw:rounded-lg tw:hover:bg-[#F3F4F6] tw:transition">Cancel</button>
+                    <button type="button" id="confirm-delete" class="tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:px-5 tw:py-2.5 tw:text-sm tw:font-medium tw:text-white tw:bg-[#C10007] tw:hover:bg-[#9F0712] tw:rounded-lg tw:transition tw:disabled:opacity-60 tw:disabled:cursor-not-allowed">
+                        <svg id="delete-spinner" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="tw:hidden tw:size-4 tw:animate-spin"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="tw:opacity-25"/><path fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z" class="tw:opacity-75"/></svg>
+                        Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer class="bg-[#101828] text-[#D1D5DC] mt-auto w-full">
+        <div class="flex flex-col max-w-7xl mx-auto  px-6 lg:px-8 py-12 gap-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 ">
+                <div class="flex flex-col gap-4">
+                    <h3 class="text-white font-bold text-lg">BuildMart</h3>
+                    <p class="text-sm">Your trusted source for premium building materials and construction supplies since 1995.</p>
+                    <div class="flex gap-3">
+                        <a class="hover:text-[#F54900] transition" href="#">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5">
+                                <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
+                            </svg>
+                        </a>
+                        <a class="hover:text-[#F54900] transition" href="#">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5">
+                                <path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/>
+                            </svg>
+                        </a>
+                        <a class="hover:text-[#F54900] transition" href="#">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/>
+                                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
+                            </svg>
+                        </a>
+                        <a class="hover:text-[#F54900] transition" href="#">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5">
+                                <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-4">
+                    <h3 class="text-white font-bold text-lg">Quick Links</h3>
+                    <ul class="space-y-2">
+                        <li>
+                            <a href="#" class="hover:text-[#F54900] transition text-sm">About Us</a>
+                        </li>
+                        <li>
+                            <a href="#" class="hover:text-[#F54900] transition text-sm">Products</a>
+                        </li>
+                        <li>
+                            <a href="#" class="hover:text-[#F54900] transition text-sm">Delivery Info</a>
+                        </li>
+                        <li>
+                            <a href="#" class="hover:text-[#F54900] transition text-sm">Returns Policy</a>
+                        </li>
+                    </ul>
+                </div>
+                <div class="flex flex-col gap-4">
+                    <h3 class="text-white font-bold text-lg">Customer Service</h3>
+                    <ul class="space-y-2">
+                        <li>
+                            <a href="#" class="hover:text-[#F54900] transition text-sm">Contact Us</a>
+                        </li>
+                        <li>
+                            <a href="#" class="hover:text-[#F54900] transition text-sm">FAQs</a>
+                        </li>
+                        <li>
+                            <a href="#" class="hover:text-[#F54900] transition text-sm">Shipping & Tracking</a>
+                        </li>
+                        <li>
+                            <a href="#" class="hover:text-[#F54900] transition text-sm">Privacy Policy</a>
+                        </li>
+                    </ul>
+                </div>
+                <div class="flex flex-col gap-4">
+                    <h3 class="text-white font-bold text-lg">Newsletter</h3>
+                    <p class="text-sm">Subscribe for updates and exclusive deals.</p>
+                    <div class="flex gap-2">
+                        <input type="email" placeholder="Your email" class="flex-1 min-w-0 px-3 py-2 bg-[#262e3b] border border-[#364153] rounded-[10px] focus:outline-none  focus:ring-2 focus:ring-[#F54900] focus:border-transparent">
+                        <button class="px-4 py-2 bg-[#F54900] hover:bg-[#b53600] text-white rounded-lg transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4">
+                                <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="pt-8 border-t border-[#364153]">
+                <div class="grid grid-cols-1 md:grid-cols-3">
+                    <div class="flex flex-col gap-1">
+                        <p class="text-white font-semibold text-sm">Phone</p>
+                        <p class="text-sm">1-800-BUILD-MART</p>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <p class="text-white font-semibold text-sm">Email</p>
+                        <p class="text-sm">support@buildmart.com</p>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <p class="text-white font-semibold text-sm">Address</p>
+                        <p class="text-sm">123 Construction Ave, Builder City, BC 12345</p>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-[#364153] pt-8 text-sm text-center">
+                <p>© 2026 BuildMart. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+</div>
+<script type="module" src="../scripts/adminPage.js"></script>
+</body>
+</html>
