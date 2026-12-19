@@ -6,6 +6,7 @@
     <title>E-commerce Website Design</title>
     <link rel="stylesheet" href="../style.css">
     <link rel="stylesheet" href="../styles/index.css">
+    <link rel="stylesheet" href="../styles/account.css">
 </head>
 <body>
 <div class="min-h-screen flex flex-col">
@@ -38,6 +39,13 @@
                             <path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>
                         </svg>
                     </button>
+                    <div id="account-menu" class="relative flex">
+                        <a id="account-button" class="relative p-2 text-[#99A1AF] hover:text-[#F54900] transition-colors" href="login.html" aria-label="Sign in">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 ">
+                                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                            </svg>
+                        </a>
+                    </div>
                     <a class="relative p-2 text-[#99A1AF] hover:text-[#F54900] transition-colors" href="cart.html">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-5 "><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>
                             <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
@@ -278,5 +286,6 @@
     </footer>
 </div>
     <script type="module" src="../scripts/indexPage.js"></script>
+    <script type="module" src="../scripts/session.js"></script>
 </body>
 </html>

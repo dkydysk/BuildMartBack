@@ -19,8 +19,8 @@ const MODES = {
     }
 };
 
-const ACTIVE_TAB = ["bg-white", "text-[#101828]", "shadow-sm"];
-const INACTIVE_TAB = ["text-[#6A7282]", "hover:text-[#101828]"];
+const ACTIVE_TAB = ["tw:bg-white", "tw:text-[#101828]", "tw:shadow-sm"];
+const INACTIVE_TAB = ["tw:text-[#6A7282]", "tw:hover:text-[#101828]"];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const form = document.getElementById("auth-form");
@@ -47,27 +47,27 @@ function setFieldError(field, message) {
     const input = { email: emailInput, password: passwordInput, confirm: confirmInput }[field];
     if (hint) {
         hint.textContent = message || "";
-        hint.classList.toggle("hidden", !message);
+        hint.classList.toggle("tw:hidden", !message);
     }
     if (input) {
-        input.classList.toggle("border-[#FB2C36]", Boolean(message));
+        input.classList.toggle("tw:border-[#FB2C36]", Boolean(message));
         input.setAttribute("aria-invalid", message ? "true" : "false");
     }
     if (field === "password") {
         // The error replaces the "at least 8 characters" hint while it is shown.
-        document.getElementById("password-hint").classList.toggle("hidden", Boolean(message) || mode !== "register");
+        document.getElementById("password-hint").classList.toggle("tw:hidden", Boolean(message) || mode !== "register");
     }
 }
 
 function clearErrors() {
     ["email", "password", "confirm"].forEach(field => setFieldError(field, ""));
     formError.textContent = "";
-    formError.classList.add("hidden");
+    formError.classList.add("tw:hidden");
 }
 
 function showFormError(message) {
     formError.textContent = message;
-    formError.classList.remove("hidden");
+    formError.classList.remove("tw:hidden");
 }
 
 function setMode(nextMode) {
@@ -80,7 +80,7 @@ function setMode(nextMode) {
     document.getElementById("switch-button").textContent = texts.switchButton;
     document.title = `${mode === "login" ? "Sign in" : "Create account"} – BuildMart`;
 
-    document.querySelectorAll(".auth-tab").forEach(tab => {
+    document.querySelectorAll("[data-tab]").forEach(tab => {
         const active = tab.dataset.tab === mode;
         tab.setAttribute("aria-selected", String(active));
         ACTIVE_TAB.forEach(cls => tab.classList.toggle(cls, active));
@@ -88,9 +88,9 @@ function setMode(nextMode) {
     });
 
     const registering = mode === "register";
-    confirmField.classList.toggle("hidden", !registering);
-    confirmField.classList.toggle("flex", registering);
-    document.getElementById("password-hint").classList.toggle("hidden", !registering);
+    confirmField.classList.toggle("tw:hidden", !registering);
+    confirmField.classList.toggle("tw:flex", registering);
+    document.getElementById("password-hint").classList.toggle("tw:hidden", !registering);
     passwordInput.setAttribute("autocomplete", registering ? "new-password" : "current-password");
     confirmInput.value = "";
     clearErrors();
@@ -123,7 +123,7 @@ function validate() {
 
 function setLoading(loading) {
     submitButton.disabled = loading;
-    document.getElementById("submit-spinner").classList.toggle("hidden", !loading);
+    document.getElementById("submit-spinner").classList.toggle("tw:hidden", !loading);
 }
 
 function explain(error) {
@@ -164,7 +164,7 @@ form.addEventListener("submit", async event => {
     }
 });
 
-document.querySelectorAll(".auth-tab").forEach(tab => {
+document.querySelectorAll("[data-tab]").forEach(tab => {
     tab.addEventListener("click", () => setMode(tab.dataset.tab));
 });
 

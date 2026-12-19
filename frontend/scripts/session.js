@@ -82,8 +82,8 @@ function element(tag, className, text) {
 }
 
 const ICONS = {
-    admin: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>',
-    logout: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>'
+    admin: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-4"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>',
+    logout: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tw:size-4"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg>'
 };
 
 function signOut() {
@@ -100,7 +100,7 @@ function closeDropdown() {
     const dropdown = document.getElementById("account-dropdown");
     const button = document.getElementById("account-button");
     if (dropdown) {
-        dropdown.classList.add("hidden");
+        dropdown.classList.add("tw:hidden");
     }
     if (button) {
         button.setAttribute("aria-expanded", "false");
@@ -108,18 +108,18 @@ function closeDropdown() {
 }
 
 function buildDropdown(session) {
-    const dropdown = element("div", "hidden absolute right-0 top-full mt-2 w-64 rounded-[10px] border border-[#E5E7EB] bg-white py-2 shadow-lg z-50");
+    const dropdown = element("div", "tw:hidden tw:absolute tw:right-0 tw:top-full tw:mt-2 tw:w-64 tw:rounded-[10px] tw:border tw:border-[#E5E7EB] tw:bg-white tw:py-2 tw:shadow-lg tw:z-50");
     dropdown.id = "account-dropdown";
     dropdown.setAttribute("role", "menu");
 
-    const info = element("div", "px-4 pt-1 pb-3 mb-1 border-b border-[#E5E7EB]");
+    const info = element("div", "tw:px-4 tw:pt-1 tw:pb-3 tw:mb-1 tw:border-b tw:border-[#E5E7EB]");
     info.append(
-        element("p", "text-xs text-[#6A7282]", isAdmin(session) ? "Signed in as administrator" : "Signed in as"),
-        element("p", "text-sm font-semibold text-[#101828] truncate", session.user.email)
+        element("p", "tw:text-xs tw:text-[#6A7282]", isAdmin(session) ? "Signed in as administrator" : "Signed in as"),
+        element("p", "tw:text-sm tw:font-semibold tw:text-[#101828] tw:truncate", session.user.email)
     );
     dropdown.append(info);
 
-    const itemClass = "flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-[#364153] hover:bg-[#F9FAFB] hover:text-[#F54900] transition-colors";
+    const itemClass = "tw:flex tw:w-full tw:items-center tw:gap-2 tw:px-4 tw:py-2 tw:text-left tw:text-sm tw:text-[#364153] tw:hover:bg-[#F9FAFB] tw:hover:text-[#F54900] tw:transition-colors";
     if (isAdmin(session)) {
         const adminLink = element("a", itemClass);
         adminLink.href = "admin.html";
@@ -147,16 +147,16 @@ function renderMobileAccountLinks(session) {
     if (previous) {
         previous.remove();
     }
-    const block = element("div", "flex flex-col gap-4 pt-4 border-t border-[#E5E7EB]");
+    const block = element("div", "tw:flex tw:flex-col tw:gap-4 tw:pt-4 tw:border-t tw:border-[#E5E7EB]");
     block.id = "mobile-account-links";
-    const linkClass = "text-[#364153] hover:text-[#F54900] text-left";
+    const linkClass = "tw:text-[#364153] tw:hover:text-[#F54900] tw:text-left";
 
     if (!session) {
         const signIn = element("a", linkClass, "Sign in");
         signIn.href = "login.html";
         block.append(signIn);
     } else {
-        block.append(element("span", "text-sm text-[#6A7282] truncate", session.user.email));
+        block.append(element("span", "tw:text-sm tw:text-[#6A7282] tw:truncate", session.user.email));
         if (isAdmin(session)) {
             const adminLink = element("a", linkClass, "Admin panel");
             adminLink.href = "admin.html";
@@ -199,7 +199,7 @@ export function renderAccountMenu(session) {
     button.setAttribute("aria-label", `Account: ${session.user.email}`);
     button.setAttribute("aria-haspopup", "menu");
     button.setAttribute("aria-expanded", "false");
-    const statusDot = element("span", "absolute top-1 right-1 size-2 rounded-full bg-[#00A63E] ring-2 ring-white");
+    const statusDot = element("span", "tw:absolute tw:top-1 tw:right-1 tw:size-2 tw:rounded-full tw:bg-[#00A63E] tw:ring-2 tw:ring-white");
     statusDot.id = "account-status-dot";
     button.append(statusDot);
     root.append(buildDropdown(session));
@@ -214,8 +214,8 @@ function initAccountMenu() {
                 return; // Guest: follow the link to the sign-in page.
             }
             event.preventDefault();
-            const opening = dropdown.classList.contains("hidden");
-            dropdown.classList.toggle("hidden", !opening);
+            const opening = dropdown.classList.contains("tw:hidden");
+            dropdown.classList.toggle("tw:hidden", !opening);
             button.setAttribute("aria-expanded", String(opening));
         });
     }
