@@ -48,7 +48,50 @@ export function showNotification(message) {
 }
 
 
+let searchHandler = null;
+
+// The catalog page shows results itself (as you type); every other page opens the catalog.
+export function setSearchHandler(handler) {
+    searchHandler = handler;
+}
+
+function initHeaderSearch() {
+    const inputs = [...document.querySelectorAll('header input[type="text"], #mobile-search input')];
+    const initial = new URLSearchParams(window.location.search).get("search") || "";
+    let timer;
+    inputs.forEach(input => {
+        if (input.dataset.searchReady) return;
+        input.dataset.searchReady = "true";
+        input.maxLength = 100;
+        input.setAttribute("aria-label", "Search products");
+        input.setAttribute("enterkeyhint", "search");
+        if (initial) input.value = initial;
+
+        input.addEventListener("input", () => {
+            // Desktop and mobile fields show the same text.
+            inputs.forEach(other => { if (other !== input) other.value = input.value; });
+            if (!searchHandler) return;
+            clearTimeout(timer);
+            timer = setTimeout(() => searchHandler(input.value.trim()), 300);
+        });
+
+        input.addEventListener("keydown", event => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            const query = input.value.trim();
+            if (searchHandler) {
+                clearTimeout(timer);
+                searchHandler(query);
+                return;
+            }
+            window.location.href = query ? `index.html?search=${encodeURIComponent(query)}` : "index.html";
+        });
+    });
+}
+
 export function initMobileHeader() {
+    initHeaderSearch();
+
     const burgerBtn = document.getElementById("burger-btn");
     const searchBtn = document.getElementById("search-btn");
 
@@ -57,6 +100,10 @@ export function initMobileHeader() {
 
 
     if (!burgerBtn && !searchBtn) return;
+    // The catalog calls this again after "Clear filters": binding the toggles twice made
+    // every click open and immediately close the menus.
+    if (document.body.dataset.mobileHeaderReady) return;
+    document.body.dataset.mobileHeaderReady = "true";
 
     if (burgerBtn && mobileMenu) {
         burgerBtn.addEventListener("click", () => {

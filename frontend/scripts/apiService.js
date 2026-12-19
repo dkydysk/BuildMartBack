@@ -90,8 +90,11 @@ function toPage(data) {
     };
 }
 
-function catalogParams(page, size, sort) {
+function catalogParams(page, size, sort, search) {
     const params = new URLSearchParams();
+    if (search) {
+        params.append("search", search);
+    }
     if (page !== null && page !== undefined) {
         // The pages count from 0, the API from 1.
         params.append("page", page + 1);
@@ -107,9 +110,9 @@ function catalogParams(page, size, sort) {
     return params;
 }
 
-export async function getAll(page, size, sort) {
+export async function getAll(page, size, sort, search) {
     try {
-        return toPage(await request("/api/products", catalogParams(page, size, sort)));
+        return toPage(await request("/api/products", catalogParams(page, size, sort, search)));
     } catch (error) {
         console.error("API Request Failed:", error);
         return emptyPage();
@@ -161,8 +164,8 @@ export async function getByDiscount() {
     }
 }
 
-export async function getByParams(minPrice, maxPrice, rating, category, page, size, sort) {
-    const params = catalogParams(page, size, sort);
+export async function getByParams(minPrice, maxPrice, rating, category, page, size, sort, search) {
+    const params = catalogParams(page, size, sort, search);
     if (category !== null && category !== undefined) {
         params.append("category", category);
     }
