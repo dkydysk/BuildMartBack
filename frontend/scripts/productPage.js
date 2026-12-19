@@ -94,7 +94,8 @@ async function renderProduct(product) {
     document.getElementById("product-price").textContent = `$${product.price.toFixed(2)}`;
     document.getElementById("product-description").textContent = product.description;
 
-    const images = [product.image, product.image, product.image];
+    // The API stores a gallery of at least 3 images per product.
+    const images = product.images && product.images.length > 0 ? product.images : [product.image, product.image, product.image];
     renderGallery(images);
 
     document.getElementById("product-rating-stars").innerHTML =
