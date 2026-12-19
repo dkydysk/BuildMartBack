@@ -1,10 +1,10 @@
-import bcrypt from 'bcryptjs';
 import type { DataSource } from 'typeorm';
 import { invalidateCatalogCache } from '../cache/catalog-cache';
 import { env } from '../config/env';
 import { Product } from '../entities/product.entity';
 import { PromoCode } from '../entities/promo-code.entity';
 import { User } from '../entities/user.entity';
+import { hashPassword } from '../modules/auth/password';
 import { SEED_PRODUCTS, SEED_PROMO_CODES } from './seed-data';
 import { resolveSeedProductImages } from './seed-images';
 
@@ -39,7 +39,7 @@ export async function seedDatabase(dataSource: DataSource, options: SeedOptions 
     }
   }
 
-  const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, env.BCRYPT_SALT_ROUNDS);
+  const passwordHash = await hashPassword(env.ADMIN_PASSWORD);
 
   const result = await dataSource.transaction(async (manager) => {
     await manager.query('SELECT pg_advisory_xact_lock($1)', [SEED_LOCK_KEY]);
