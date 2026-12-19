@@ -25,6 +25,7 @@ describe('catalog caching (Redis)', () => {
 
     expect(first.headers['x-cache']).toBe('MISS');
     expect(second.headers['x-cache']).toBe('HIT');
+    expect(second.headers['cache-control']).toBe('no-cache');
     expect(second.body).toEqual(first.body);
   });
 
