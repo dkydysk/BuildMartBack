@@ -274,32 +274,46 @@ UNIQUE, FK) заданы на уровне БД.
 | Роли и доступ (RBAC) | роли `customer` / `admin` — `backend/src/entities/user.entity.ts` (`USER_ROLES`); проверка — `backend/src/middleware/auth.ts`: `authenticate` (JWT из `Authorization: Bearer`), `authorize(...roles)`; применение — `products.routes.ts` (`adminOnly` на POST/PATCH/DELETE), `cart.routes.ts` (`authorize('customer', 'admin')`), `media.routes.ts` (`admin`) |
 | Роли во фронтенде | `frontend/scripts/session.js` (`isAdmin`, меню аккаунта), `frontend/scripts/adminPage.js` (`initAdminPage` — доступ только для `admin`), `frontend/scripts/cart.js` (личная корзина пользователя) |
 | Поиск, фильтры, сортировка, пагинация (в БД) | `backend/src/modules/products/products.service.ts`: `listProducts()` — QueryBuilder: `ILIKE`, `WHERE`, `ORDER BY`, `LIMIT/OFFSET` |
-| Хранение кэша | `backend/src/cache/redis.ts` — подключение к Redis (`getRedis()`); `backend/src/cache/catalog-cache.ts`: `cached()` — чтение/запись (`GET`, `SET … EX`, TTL `CACHE_TTL_SECONDS`), ключ из `canonicalQueryString()` |
+| Хранение кэша | В Redis (в памяти; сервис `redis` в `docker-compose.yml`, на Render — Key Value). Подключение — `backend/src/cache/redis.ts` (`getRedis()`); чтение и запись — `backend/src/cache/catalog-cache.ts`: `cached()` (`GET`, затем `SET … EX` с TTL `CACHE_TTL_SECONDS` = 90 с). Ключ: `catalog:pages:v<версия>:<ресурс>`, для списка товаров ресурс — нормализованная query-строка (`canonicalQueryString()`), например `catalog:pages:v3:products?limit=4&order=asc&page=1&sort_by=title` |
 | Где кэш используется | `backend/src/modules/products/products.routes.ts` — `GET /api/products`, `/categories`, `/:id` (заголовок `X-Cache: HIT/MISS`) |
 | Сброс кэша при изменении товара админом | `backend/src/modules/products/products.service.ts`: `createProduct()`, `updateProduct()`, `deleteProduct()` вызывают `invalidateCatalogCache()` после коммита; сама очистка — `backend/src/cache/catalog-cache.ts`: `invalidateCatalogCache()` (новая версия ключей + `SCAN` и `UNLINK` всех `catalog:pages:*`) |
 | Корзина и промокод | `backend/src/modules/cart/cart.service.ts`, `cart.routes.ts` |
 
 ## Как проверить роли и сброс кэша
 
-1. Запустить проект (`docker compose up --build`) и открыть витрину http://localhost:5500.
-2. **Администратор** (обычное окно): войти как `admin@buildmart.local` / `Admin12345!` → откроется
-   админ-панель http://localhost:5500/admin.html.
-3. **Пользователь** (окно инкогнито): открыть http://localhost:5500, при желании зарегистрироваться
-   (http://localhost:5500/login.html). Админ-панель для него недоступна («Admin access required»),
-   корзина хранится в его аккаунте.
-4. В окне пользователя открыть DevTools → Network, обновить каталог и выбрать запрос
-   `products?…`: в заголовках ответа `X-Cache: MISS` (данные из PostgreSQL); после повторного
-   обновления — `X-Cache: HIT` (ответ из Redis).
-5. В окне администратора изменить товар (например, цену) и сохранить. В логах API
-   (`docker compose logs -f app`) появится строка `Catalog cache invalidated: … cached responses removed`.
-6. Обновить каталог у пользователя: новая цена видна сразу, в ответе снова `X-Cache: MISS`;
-   следующее обновление — `HIT`. То же для удаления и создания товаров.
+**Роли.**
 
-Содержимое кэша можно посмотреть и напрямую:
+1. Запустить проект (`docker compose up --build`) и открыть витрину http://localhost:5500.
+2. **Администратор** (обычное окно): войти как `admin@buildmart.local` / `Admin12345!` →
+   откроется админ-панель http://localhost:5500/admin.html (создание, изменение, удаление товаров).
+3. **Пользователь** (окно инкогнито): зарегистрироваться на http://localhost:5500/login.html
+   (вкладка «Create account»). Его корзина хранится в аккаунте на сервере, оформление заказа
+   доступно; при открытии http://localhost:5500/admin.html он видит «Admin access required», а
+   изменить товар через API не может (`403`).
+4. **Гость** (без входа) может смотреть и искать товары и собирать корзину в браузере; при
+   открытии админ-панели или оформлении заказа его отправляют на страницу входа.
+
+**Сброс кэша.**
+
+1. В окне пользователя открыть DevTools → Network и обновить каталог. В заголовках ответа на
+   запрос `products?…` есть `X-Cache`: `MISS` — ответ собран из PostgreSQL и записан в Redis,
+   `HIT` — ответ взят из Redis. `MISS` бывает на первом запросе после запуска, после сброса кэша
+   или через 90 секунд (TTL); если страницу уже открывали (в том числе в другом окне — кэш общий
+   для всех пользователей), сразу будет `HIT`.
+2. Повторные обновления показывают статус `304 Not Modified`: браузер не хранит каталог сам
+   (`Cache-Control: no-cache`), а каждый раз спрашивает сервер; сервер отвечает из Redis
+   (`X-Cache: HIT`) и сообщает, что данные не изменились.
+3. В окне администратора изменить товар (например, цену) и сохранить. В логах API
+   (`docker compose logs -f app`) появится строка
+   `Catalog cache invalidated: … cached responses removed, generation v…`.
+4. Обновить каталог у пользователя: новая цена видна сразу, в ответе `X-Cache: MISS`;
+   следующее обновление — снова `HIT`. Так же работают создание и удаление товаров.
+
+Проверка без браузера (запрос с теми же параметрами, что у каталога витрины):
 
 ```bash
+curl -s -D - -o /dev/null "http://localhost:3000/api/products?page=1&limit=4&sort_by=title&order=asc" | grep -i x-cache
 docker compose exec redis redis-cli --scan --pattern 'catalog:*'
-curl -i "http://localhost:3000/api/products?limit=1"   # заголовок X-Cache
 ```
 
 ## Интеграция с витриной
