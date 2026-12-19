@@ -1,6 +1,7 @@
 // Session of the signed-in user (JWT in localStorage) and the account menu in the header.
 // Included on every page; the sign-in and admin pages also import its helpers.
 import * as Api from "./apiService.js";
+import { clearStoredCart, readCart } from "./cartStorage.js";
 
 const TOKEN_KEY = "buildmart.token";
 const USER_KEY = "buildmart.user";
@@ -56,16 +57,11 @@ export function updateCartBadge() {
         return;
     }
     let totalQuantity = 0;
-    try {
-        const cart = JSON.parse(localStorage.getItem("cart")) || {};
-        Object.values(cart).forEach(quantity => {
-            if (Number.isInteger(quantity) && quantity > 0) {
-                totalQuantity += quantity;
-            }
-        });
-    } catch (error) {
-        totalQuantity = 0;
-    }
+    Object.values(readCart()).forEach(quantity => {
+        if (Number.isInteger(quantity) && quantity > 0) {
+            totalQuantity += quantity;
+        }
+    });
     badge.textContent = totalQuantity;
     badge.style.display = totalQuantity === 0 ? "none" : "flex";
 }
@@ -88,6 +84,9 @@ const ICONS = {
 
 function signOut() {
     clearSession();
+    // The local cart mirrors the account's server cart: it must not stay for the next visitor.
+    clearStoredCart();
+    updateCartBadge();
     const page = window.location.pathname.split("/").pop();
     if (page === "admin.html") {
         window.location.href = "index.html";
