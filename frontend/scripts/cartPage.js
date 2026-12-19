@@ -235,7 +235,14 @@ document.getElementById("checkout-button").addEventListener("click", async funct
         return;
     }
     this.disabled = true;
-    await Cart.clearCart();
+    const placed = await Cart.clearCart();
+    if (!placed) {
+        this.disabled = false;
+        if (!getSession()) {
+            window.location.href = "login.html?next=cart.html&reason=checkout";
+        }
+        return;
+    }
     Utils.showNotification("Thank you! Your order has been placed.");
     setTimeout(() => {
         window.location.href = "/index.html";

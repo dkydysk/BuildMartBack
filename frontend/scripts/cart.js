@@ -3,13 +3,23 @@
 // Guests keep the cart in localStorage ({ productId: quantity }), exactly as before.
 // Signed-in users (customer or admin role) have a personal cart stored on the server
 // (/api/cart, one per account); localStorage only mirrors it so that badges and pages can
-// read it synchronously. Server calls run one after another, so quick clicks on +/- reach
-// the API in the same order as they were made.
+// read it synchronously.
+//
+// How a signed-in user's change reaches the server:
+// 1. the wanted quantity of the product is written to the local cart and to a "pending" list
+//    (cartStorage.js), so it survives leaving the page before the request is sent;
+// 2. a queued task sends that absolute quantity (PATCH / POST / DELETE) — resending it is safe,
+//    and several quick clicks collapse into one request with the latest value;
+// 3. the server's answer replaces the local copy, unless the user signed out or switched
+//    accounts in the meantime. Pending changes are sent again when the next page loads.
 import * as Api from "./apiService.js";
-import { clearStoredCart, mirrorServerCart, readCart, readItemIds, writeCart } from "./cartStorage.js";
+import { mirrorServerCart, readCart, readItemIds, readPending, writeCart, writePending } from "./cartStorage.js";
 import { clearSession, getSession, renderAccountMenu, updateCartBadge } from "./session.js";
 
 const PRODUCT_ID_PATTERN = /^[1-9]\d*$/;
+// The API accepts at most this many units in one cart line (backend cart.schemas.ts).
+const MAX_LINE_QUANTITY = 10000;
+const NOTICE_KEY = "buildmart.cartNotice";
 
 let queue = Promise.resolve();
 
@@ -28,17 +38,11 @@ export function isServerCart() {
     return currentToken() !== null;
 }
 
-function mirror(serverCart) {
-    mirrorServerCart(serverCart);
-    updateCartBadge();
-    return serverCart;
-}
-
 // Same look as the storefront's notifications; the text is never parsed as HTML.
-function showError(message) {
+function showNotice(message) {
     const container = document.getElementById("notification-container");
     if (!container) {
-        console.error(message);
+        console.warn(message);
         return;
     }
     const notification = document.createElement("div");
@@ -51,45 +55,123 @@ function showError(message) {
     setTimeout(() => {
         notification.classList.add("notification-fade-out");
         notification.addEventListener("animationend", () => notification.remove());
-    }, 4000);
+    }, 5000);
 }
 
-// Runs a server update; on failure the local copy is restored from the server.
-// Resolves to true when the update was accepted.
-function serverUpdate(request) {
-    return enqueue(async () => {
-        const token = currentToken();
-        if (!token) {
-            return true;
+// Uses the server's cart and keeps changes that have not been confirmed yet on top of it.
+function applyServerCart(serverCart) {
+    mirrorServerCart(serverCart);
+    const pending = readPending();
+    if (Object.keys(pending).length > 0) {
+        const cart = readCart();
+        Object.entries(pending).forEach(([id, quantity]) => {
+            if (quantity > 0) {
+                cart[id] = quantity;
+            } else {
+                delete cart[id];
+            }
+        });
+        writeCart(cart);
+    }
+    updateCartBadge();
+    return serverCart;
+}
+
+function handleExpiredSession() {
+    clearSession(); // also forgets the copy of the account's cart
+    renderAccountMenu(null);
+    updateCartBadge();
+}
+
+function forgetPending(id, sentQuantity) {
+    const pending = readPending();
+    if (pending[id] === sentQuantity) {
+        delete pending[id];
+        writePending(pending);
+    }
+}
+
+async function sendQuantity(token, id, quantity) {
+    let itemId = readItemIds()[id];
+    if (!itemId) {
+        applyServerCart(await Api.getServerCart(token));
+        itemId = readItemIds()[id];
+    }
+    if (quantity <= 0) {
+        return itemId ? Api.removeCartItem(token, itemId) : Api.getServerCart(token);
+    }
+    if (!itemId) {
+        return Api.addCartItem(token, Number(id), quantity);
+    }
+    try {
+        return await Api.updateCartItem(token, itemId, quantity);
+    } catch (error) {
+        if (error.status !== 404) {
+            throw error;
         }
-        try {
-            mirror(await request(token));
-            return true;
-        } catch (error) {
-            if (error.status === 401) {
-                // The session expired: continue as a guest with the local cart.
-                clearSession();
-                renderAccountMenu(null);
-                return false;
-            }
-            showError(`Cart was not updated: ${error.message}`);
-            try {
-                mirror(await Api.getServerCart(token));
-            } catch (refreshError) {
-                console.error("Could not reload the cart:", refreshError);
-            }
+        // The line was removed elsewhere (e.g. on another device): add it again.
+        return Api.addCartItem(token, Number(id), quantity);
+    }
+}
+
+// Sends the latest wanted quantity of one product. Resolves to true when the server accepted it.
+async function pushPending(id) {
+    const token = currentToken();
+    const target = readPending()[id];
+    if (!token || target === undefined) {
+        return true; // Signed out, or an earlier task already sent this value.
+    }
+    try {
+        const serverCart = await sendQuantity(token, id, target);
+        if (currentToken() !== token) {
             return false;
         }
-    });
+        forgetPending(id, target);
+        applyServerCart(serverCart);
+        return true;
+    } catch (error) {
+        if (currentToken() !== token) {
+            return false;
+        }
+        if (error.status === 0) {
+            // Offline: the change stays pending and is sent on the next page load.
+            showNotice("Cannot reach the server right now. Your cart will be saved when the connection is back.");
+            return false;
+        }
+        forgetPending(id, target);
+        if (error.status === 401) {
+            handleExpiredSession();
+            return false;
+        }
+        showNotice(`Cart was not updated: ${error.message}`);
+        try {
+            const serverCart = await Api.getServerCart(token);
+            if (currentToken() === token) {
+                applyServerCart(serverCart);
+            }
+        } catch (refreshError) {
+            console.error("Could not reload the cart:", refreshError);
+        }
+        return false;
+    }
 }
 
-async function itemIdFor(token, productId) {
-    let itemId = readItemIds()[productId];
-    if (!itemId) {
-        mirror(await Api.getServerCart(token));
-        itemId = readItemIds()[productId];
+function changeQuantity(productId, quantity) {
+    const id = String(productId);
+    const cart = readCart();
+    if (quantity > 0) {
+        cart[id] = quantity;
+    } else {
+        delete cart[id];
     }
-    return itemId;
+    writeCart(cart);
+    if (!currentToken()) {
+        return Promise.resolve(true);
+    }
+    const pending = readPending();
+    pending[id] = quantity > 0 ? quantity : 0;
+    writePending(pending);
+    return enqueue(() => pushPending(id));
 }
 
 export function addToCart(productId, quantity = 1) {
@@ -98,42 +180,47 @@ export function addToCart(productId, quantity = 1) {
     if (!PRODUCT_ID_PATTERN.test(id) || !Number.isInteger(amount) || amount <= 0) {
         return Promise.resolve(false);
     }
-    const cart = readCart();
-    cart[id] = (Number.isInteger(cart[id]) && cart[id] > 0 ? cart[id] : 0) + amount;
-    writeCart(cart);
-    return serverUpdate(token => Api.addCartItem(token, Number(id), amount));
+    const current = readCart()[id];
+    return changeQuantity(id, (Number.isInteger(current) && current > 0 ? current : 0) + amount);
 }
 
 export function setQuantity(productId, quantity) {
-    const id = String(productId);
-    if (!Number.isInteger(quantity) || quantity <= 0) {
-        return removeFromCart(id);
-    }
-    const cart = readCart();
-    cart[id] = quantity;
-    writeCart(cart);
-    return serverUpdate(async token => {
-        const itemId = await itemIdFor(token, id);
-        return itemId
-            ? Api.updateCartItem(token, itemId, quantity)
-            : Api.addCartItem(token, Number(id), quantity);
-    });
+    return changeQuantity(productId, Number.isInteger(quantity) && quantity > 0 ? quantity : 0);
 }
 
 export function removeFromCart(productId) {
-    const id = String(productId);
-    const cart = readCart();
-    delete cart[id];
-    writeCart(cart);
-    return serverUpdate(async token => {
-        const itemId = await itemIdFor(token, id);
-        return itemId ? Api.removeCartItem(token, itemId) : Api.getServerCart(token);
-    });
+    return changeQuantity(productId, 0);
 }
 
+// Empties the cart (used when placing an order). Resolves to true only when it was emptied.
 export function clearCart() {
-    clearStoredCart();
-    return serverUpdate(token => Api.clearServerCart(token));
+    const token = currentToken();
+    if (!token) {
+        writeCart({});
+        updateCartBadge();
+        return Promise.resolve(true);
+    }
+    return enqueue(async () => {
+        try {
+            const serverCart = await Api.clearServerCart(token);
+            if (currentToken() !== token) {
+                return false;
+            }
+            writePending({});
+            applyServerCart(serverCart);
+            return true;
+        } catch (error) {
+            if (currentToken() !== token) {
+                return false;
+            }
+            if (error.status === 401) {
+                handleExpiredSession();
+            } else {
+                showNotice(`Could not place the order: ${error.message}`);
+            }
+            return false;
+        }
+    });
 }
 
 // Guests only preview a promo code; for signed-in users it is applied to their cart on the server.
@@ -144,10 +231,16 @@ export async function applyPromo(code) {
     }
     try {
         const serverCart = await enqueue(() => Api.applyCartPromo(token, (code || "").trim()));
-        mirror(serverCart);
+        if (currentToken() !== token) {
+            return null;
+        }
+        applyServerCart(serverCart);
         const promo = serverCart.promo_code;
         return promo ? { id: promo.code, code: promo.code, value: promo.discount_percentage } : null;
     } catch (error) {
+        if (error.status === 401 && currentToken() === token) {
+            handleExpiredSession();
+        }
         return null;
     }
 }
@@ -178,13 +271,17 @@ export async function loadCartView() {
     const token = currentToken();
     if (token) {
         try {
-            return toView(mirror(await enqueue(() => Api.getServerCart(token))));
+            const serverCart = await enqueue(() => Api.getServerCart(token));
+            if (currentToken() === token) {
+                return toView(applyServerCart(serverCart));
+            }
         } catch (error) {
-            if (error.status === 401) {
-                clearSession();
-                renderAccountMenu(null);
-            } else {
-                showError(`Could not load your cart: ${error.message}`);
+            if (currentToken() === token) {
+                if (error.status === 401) {
+                    handleExpiredSession();
+                } else {
+                    showNotice(`Could not load your cart: ${error.message}`);
+                }
             }
         }
     }
@@ -192,36 +289,80 @@ export async function loadCartView() {
     return { ...view, promo: null };
 }
 
-// After signing in, the guest cart is added to the account's cart on the server.
-export async function mergeGuestCart(token) {
-    const guestCart = readCart();
-    for (const [productId, quantity] of Object.entries(guestCart)) {
-        if (!PRODUCT_ID_PATTERN.test(productId) || !Number.isInteger(quantity) || quantity <= 0) {
-            continue;
-        }
-        try {
-            await Api.addCartItem(token, Number(productId), quantity);
-        } catch (error) {
-            // Out of stock or removed from the catalog: that item is not carried over.
+async function addGuestLine(token, id, quantity) {
+    try {
+        await Api.addCartItem(token, Number(id), Math.min(quantity, MAX_LINE_QUANTITY));
+        return null;
+    } catch (error) {
+        if (error.status !== 409 && error.status !== 400) {
+            return error.status === 404 ? null : "some items";
         }
     }
+    // Not enough stock (or above the per-line limit): carry over what is available.
     try {
-        mirrorServerCart(await Api.getServerCart(token));
+        const product = await Api.getProductDetails(id);
+        const inCart = (await Api.getServerCart(token)).items.find(item => item.product_id === product.id);
+        const room = Math.min(product.stock_quantity, MAX_LINE_QUANTITY) - (inCart ? inCart.quantity : 0);
+        const allowed = Math.min(quantity, room);
+        if (allowed > 0) {
+            await Api.addCartItem(token, product.id, allowed);
+        }
+        return product.title;
     } catch (error) {
-        clearStoredCart();
+        return "some items";
     }
 }
 
-// Signed-in users see the current state of their server cart on every page that sells.
+// After signing in, the guest cart is added to the account's cart on the server.
+export async function mergeGuestCart(token) {
+    const guestCart = readCart();
+    const limited = [];
+    for (const [id, quantity] of Object.entries(guestCart)) {
+        if (!PRODUCT_ID_PATTERN.test(id) || !Number.isInteger(quantity) || quantity <= 0) {
+            continue;
+        }
+        const name = await addGuestLine(token, id, quantity);
+        if (name) {
+            limited.push(name);
+        }
+    }
+    if (limited.length > 0) {
+        sessionStorage.setItem(NOTICE_KEY, `Only the available quantity was added to your cart for: ${[...new Set(limited)].join(", ")}.`);
+    }
+    try {
+        writePending({});
+        mirrorServerCart(await Api.getServerCart(token));
+    } catch (error) {
+        writeCart({});
+    }
+}
+
+// --- page load --------------------------------------------------------------------------------
+
+const notice = sessionStorage.getItem(NOTICE_KEY);
+if (notice) {
+    sessionStorage.removeItem(NOTICE_KEY);
+    showNotice(notice);
+}
+
+// Signed-in users: first send changes left over from the previous page, then show the server cart.
 if (isServerCart()) {
     enqueue(async () => {
+        for (const id of Object.keys(readPending())) {
+            await pushPending(id);
+        }
         const token = currentToken();
+        if (!token) {
+            return;
+        }
         try {
-            mirror(await Api.getServerCart(token));
+            const serverCart = await Api.getServerCart(token);
+            if (currentToken() === token) {
+                applyServerCart(serverCart);
+            }
         } catch (error) {
-            if (error.status === 401) {
-                clearSession();
-                renderAccountMenu(null);
+            if (error.status === 401 && currentToken() === token) {
+                handleExpiredSession();
             }
         }
     });

@@ -24,6 +24,9 @@ export function saveSession(auth) {
 export function clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    // A signed-in user's local cart is a copy of the account's server cart: it must not be
+    // left behind as a "guest" cart (it would be merged into the next account that signs in).
+    clearStoredCart();
 }
 
 export function isAdmin(session) {
@@ -38,10 +41,16 @@ export async function verifySession() {
     }
     try {
         const { user } = await Api.getCurrentUser(session.token);
+        if (localStorage.getItem(TOKEN_KEY) !== session.token) {
+            return getSession(); // Signed out or signed in again meanwhile.
+        }
         const fresh = { token: session.token, user };
         saveSession(fresh);
         return fresh;
     } catch (error) {
+        if (localStorage.getItem(TOKEN_KEY) !== session.token) {
+            return getSession();
+        }
         if (error.status === 401) {
             clearSession();
             return null;
@@ -84,8 +93,6 @@ const ICONS = {
 
 function signOut() {
     clearSession();
-    // The local cart mirrors the account's server cart: it must not stay for the next visitor.
-    clearStoredCart();
     updateCartBadge();
     const page = window.location.pathname.split("/").pop();
     if (page === "admin.html") {

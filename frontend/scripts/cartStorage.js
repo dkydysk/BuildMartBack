@@ -3,6 +3,9 @@
 const CART_KEY = "cart";
 // Cart item ids on the server for signed-in users: { productId: cartItemId }.
 const ITEM_IDS_KEY = "buildmart.cartItemIds";
+// Quantities a signed-in user chose that the server has not confirmed yet: { productId: quantity }
+// (0 = remove). Kept across page loads so a change is not lost when the user navigates away.
+const PENDING_KEY = "buildmart.cartPending";
 
 function readObject(key) {
     try {
@@ -25,9 +28,18 @@ export function readItemIds() {
     return readObject(ITEM_IDS_KEY);
 }
 
+export function readPending() {
+    return readObject(PENDING_KEY);
+}
+
+export function writePending(pending) {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+}
+
 export function clearStoredCart() {
     localStorage.removeItem(CART_KEY);
     localStorage.removeItem(ITEM_IDS_KEY);
+    localStorage.removeItem(PENDING_KEY);
 }
 
 // Replaces the local copy with the cart returned by the API (GET/POST/PATCH/DELETE /api/cart...).
