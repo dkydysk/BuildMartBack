@@ -138,6 +138,13 @@ describe('GET /api/products/:id and /categories', () => {
     expect(res.body.specifications.Grade).toBe('CDX');
   });
 
+  it('keeps technical specifications in the order they were entered', async () => {
+    const list = await request(app).get('/api/products').query({ search: 'Plywood' });
+    const res = await request(app).get(`/api/products/${list.body.items[0].id}`);
+
+    expect(Object.keys(res.body.specifications)).toEqual(['Dimensions', 'Thickness', 'Grade', 'Plies', 'Exposure', 'Veneer']);
+  });
+
   it('returns 404 for unknown ids and 400 for invalid or non-canonical ones', async () => {
     expect((await request(app).get('/api/products/999999')).status).toBe(404);
     for (const id of ['abc', '0', '-1', '01', '1.0', '0x1', '99999999999']) {
