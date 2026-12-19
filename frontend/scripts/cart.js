@@ -107,40 +107,30 @@ async function addLine(token, id, quantity) {
     return line && line.quantity !== quantity ? Api.updateCartItem(token, line.id, quantity) : serverCart;
 }
 
+function setLine(token, itemId, quantity) {
+    return quantity > 0 ? Api.updateCartItem(token, itemId, quantity) : Api.removeCartItem(token, itemId);
+}
+
 async function sendQuantity(token, id, quantity) {
-    let itemId = readItemIds()[id];
-    if (!itemId) {
-        const serverCart = await Api.getServerCart(token);
-        assertSameSession(token);
-        applyServerCart(serverCart);
-        itemId = readItemIds()[id];
-    }
-    if (quantity <= 0) {
-        if (!itemId) {
-            return Api.getServerCart(token);
-        }
+    const knownItemId = readItemIds()[id];
+    if (knownItemId) {
         try {
-            return await Api.removeCartItem(token, itemId);
+            return await setLine(token, knownItemId, quantity);
         } catch (error) {
-            // Already removed (e.g. the same change was sent from another page).
-            if (error.status === 404) {
-                return Api.getServerCart(token);
+            // 404: the line was removed or re-created elsewhere; look up its current state.
+            if (error.status !== 404) {
+                throw error;
             }
-            throw error;
         }
     }
-    if (!itemId) {
-        return addLine(token, id, quantity);
+    const serverCart = await Api.getServerCart(token);
+    assertSameSession(token);
+    applyServerCart(serverCart);
+    const line = serverCart.items.find(item => String(item.product_id) === id);
+    if (line) {
+        return setLine(token, line.id, quantity);
     }
-    try {
-        return await Api.updateCartItem(token, itemId, quantity);
-    } catch (error) {
-        if (error.status !== 404) {
-            throw error;
-        }
-        // The line was removed or re-created elsewhere: add or set it again.
-        return addLine(token, id, quantity);
-    }
+    return quantity > 0 ? addLine(token, id, quantity) : serverCart;
 }
 
 // Sends the latest wanted quantity of one product. Resolves to true when the server accepted it.
@@ -371,7 +361,7 @@ export async function mergeGuestCart(token) {
     if (failed) {
         notices.push("Some items from your cart could not be moved to your account.");
     }
-    if (notices.length > 0) {
+    if (notices.length > 0 && currentToken() === token) {
         sessionStorage.setItem(NOTICE_KEY, notices.join(" "));
     }
     try {

@@ -1,7 +1,7 @@
 import * as Api from "./apiService.js";
 import * as Utils from "./utils.js";
 import * as Cart from "./cart.js";
-import { getSession, isAdmin, saveSession, updateCartBadge } from "./session.js";
+import { clearSession, getSession, isAdmin, saveSession, updateCartBadge } from "./session.js";
 
 const MODES = {
     login: {
@@ -149,6 +149,11 @@ form.addEventListener("submit", async event => {
         return;
     }
     setLoading(true);
+    // Someone signed in from another tab after this page was opened: end that session first so
+    // its cart copy is not merged into the account signing in now.
+    if (getSession()) {
+        clearSession();
+    }
     try {
         const email = emailInput.value.trim();
         const auth = mode === "login"
