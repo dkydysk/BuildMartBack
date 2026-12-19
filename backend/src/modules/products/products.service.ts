@@ -175,7 +175,13 @@ export async function updateProduct(id: number, input: UpdateProductInput): Prom
     if (input.specifications !== undefined) product.specifications = input.specifications;
     if (input.related_product_ids !== undefined) product.relatedProductIds = relatedIds;
 
-    return toProductDto(await repository.save(product));
+    const saved = await repository.save(product);
+    if (input.specifications === undefined) return toProductDto(saved);
+
+    // save() compares json columns ignoring key order, so a re-ordered list would be
+    // skipped; write it explicitly to keep the order the admin chose.
+    await repository.update(id, { specifications: input.specifications });
+    return toProductDto(await repository.findOneByOrFail({ id }));
   });
   await invalidateCatalogCache();
   return updated;
