@@ -149,16 +149,16 @@ form.addEventListener("submit", async event => {
         return;
     }
     setLoading(true);
-    // Someone signed in from another tab after this page was opened: end that session first so
-    // its cart copy is not merged into the account signing in now.
-    if (getSession()) {
-        clearSession();
-    }
     try {
         const email = emailInput.value.trim();
         const auth = mode === "login"
             ? await Api.login(email, passwordInput.value)
             : await Api.register(email, passwordInput.value);
+        // Someone signed in from another tab meanwhile: end that session first so its cart copy
+        // is not merged into this account (checked right before saving, with no await between).
+        if (getSession()) {
+            clearSession();
+        }
         saveSession(auth);
         // The guest cart is moved to the account's cart on the server.
         await Cart.mergeGuestCart(auth.token);
