@@ -565,8 +565,13 @@ async function openProductModal(id, trigger) {
             if (token !== state.productModalToken || handleAuthError(error)) {
                 return;
             }
-            setDisabled(false);
-            setFormError(error.status === 404 ? "This product no longer exists." : error.message);
+            // Without the product's data there is nothing to edit: close the form and explain.
+            closeModal($("product-modal"));
+            notify(error.status === 404 ? "This product no longer exists." : `Could not load the product: ${error.message}`, "error");
+            if (error.status === 404) {
+                loadProducts();
+                loadStats();
+            }
             return;
         }
         if (token !== state.productModalToken) {
@@ -831,9 +836,13 @@ $("confirm-delete").addEventListener("click", async () => {
                 closeModal($("delete-modal"));
             }
             await Promise.all([loadProducts(), loadStats()]);
-        } else if (!handleAuthError(error) && token === state.deleteModalToken) {
+        } else if (handleAuthError(error)) {
+            // Redirected to sign-in or shown the access message.
+        } else if (token === state.deleteModalToken) {
             $("delete-error").textContent = error.message;
             $("delete-error").classList.remove("tw:hidden");
+        } else {
+            notify(`Could not delete “${product.title}”: ${error.message}`, "error");
         }
     } finally {
         // A newer delete dialog manages its own button; the product stays selected after an
