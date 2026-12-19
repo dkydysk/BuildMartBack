@@ -237,3 +237,88 @@ export async function getCart(cartData) {
     }
     return { productQuantity, products };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Account and admin pages: requests that send JSON and/or the JWT and report API errors.
+
+export class ApiError extends Error {
+    constructor(status, message, details) {
+        super(message);
+        this.name = "ApiError";
+        this.status = status;
+        this.details = details || [];
+    }
+}
+
+async function send(path, { method = "GET", body, token, formData } = {}) {
+    const headers = {};
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+    let payload;
+    if (formData) {
+        payload = formData;
+    } else if (body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        payload = JSON.stringify(body);
+    }
+
+    let response;
+    try {
+        response = await fetch(`${url}${path}`, { method, headers, body: payload });
+    } catch (error) {
+        throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
+    }
+    if (response.status === 204) {
+        return null;
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+        const message = data && data.error && data.error.message ? data.error.message : `Request failed (${response.status})`;
+        throw new ApiError(response.status, message, data && data.error ? data.error.details : []);
+    }
+    return data;
+}
+
+export function login(email, password) {
+    return send("/api/auth/login", { method: "POST", body: { email, password } });
+}
+
+export function register(email, password) {
+    return send("/api/auth/register", { method: "POST", body: { email, password } });
+}
+
+export function getCurrentUser(token) {
+    return send("/api/auth/me", { token });
+}
+
+// Admin panel: raw API shapes (snake_case fields, items/meta pagination).
+export function listProducts(params) {
+    return send(`/api/products?${new URLSearchParams(params).toString()}`);
+}
+
+export function listCategories() {
+    return send("/api/products/categories");
+}
+
+export function getProductDetails(id) {
+    return send(`/api/products/${encodeURIComponent(id)}`);
+}
+
+export function createProduct(token, product) {
+    return send("/api/products", { method: "POST", body: product, token });
+}
+
+export function updateProduct(token, id, changes) {
+    return send(`/api/products/${encodeURIComponent(id)}`, { method: "PATCH", body: changes, token });
+}
+
+export function deleteProduct(token, id) {
+    return send(`/api/products/${encodeURIComponent(id)}`, { method: "DELETE", token });
+}
+
+export function uploadImages(token, files) {
+    const formData = new FormData();
+    files.forEach(file => formData.append("images", file));
+    return send("/api/media/images", { method: "POST", formData, token });
+}

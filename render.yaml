@@ -81,6 +81,12 @@ services:
       - type: rewrite
         source: /about.html
         destination: /pages/about.html
+      - type: rewrite
+        source: /login.html
+        destination: /pages/login.html
+      - type: rewrite
+        source: /admin.html
+        destination: /pages/admin.html
 
   # Redis-compatible cache for catalog responses
   - type: keyvalue

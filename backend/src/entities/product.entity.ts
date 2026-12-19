@@ -56,7 +56,8 @@ export class Product {
   @Column({ type: 'smallint', default: 0 })
   discount: number;
 
-  @Column({ type: 'jsonb', default: () => "'{}'" })
+  // json (not jsonb) keeps the keys in the order the admin entered them.
+  @Column({ type: 'json', default: () => "'{}'" })
   specifications: Record<string, string>;
 
   @Column({ name: 'related_product_ids', type: 'integer', array: true, default: () => "'{}'" })

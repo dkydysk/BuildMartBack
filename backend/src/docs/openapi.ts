@@ -25,8 +25,18 @@ const idParam = (description: string) => ({
 });
 
 const productInputProperties = {
-  title: { type: 'string', maxLength: 200, example: 'Concrete Mixer' },
-  description: { type: 'string', maxLength: 5000, example: 'Portable electric concrete mixer, 140 liters.' },
+  title: {
+    type: 'string',
+    maxLength: 200,
+    description: 'Plain text: <, > and " and HTML character references (&lt;, &#60;) are not allowed',
+    example: 'Concrete Mixer',
+  },
+  description: {
+    type: 'string',
+    maxLength: 5000,
+    description: 'Plain text, HTML tags are not allowed',
+    example: 'Portable electric concrete mixer, 140 liters.',
+  },
   price: {
     type: 'number',
     minimum: 0.01,
@@ -46,7 +56,7 @@ const productInputProperties = {
     ],
   },
   stock_quantity: { type: 'integer', minimum: 0, example: 15 },
-  category: { type: 'string', maxLength: 100, example: 'Tools' },
+  category: { type: 'string', maxLength: 100, description: 'Plain text: <, > and " are not allowed', example: 'Tools' },
   discount: { type: 'integer', minimum: 0, maximum: 100, description: 'Percentage shown on the Deals page', example: 0 },
   specifications: {
     type: 'object',
@@ -60,7 +70,7 @@ export const openApiDocument = {
   openapi: '3.0.3',
   info: {
     title: 'BuildMart API',
-    version: '1.0.0',
+    version: '1.1.0',
     description:
       'REST API of the BuildMart building materials store: JWT authentication with roles, ' +
       'catalog with database-level search, filtering, sorting and pagination (cached in Redis), ' +

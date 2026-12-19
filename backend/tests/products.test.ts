@@ -138,6 +138,37 @@ describe('GET /api/products/:id and /categories', () => {
     expect(res.body.specifications.Grade).toBe('CDX');
   });
 
+  it('keeps technical specifications in the order they were entered', async () => {
+    const list = await request(app).get('/api/products').query({ search: 'Plywood' });
+    const res = await request(app).get(`/api/products/${list.body.items[0].id}`);
+
+    expect(Object.keys(res.body.specifications)).toEqual(['Dimensions', 'Thickness', 'Grade', 'Plies', 'Exposure', 'Veneer']);
+  });
+
+  it('saves a new order of technical specifications', async () => {
+    const created = await request(app)
+      .post('/api/products')
+      .set(bearer(adminToken))
+      .send(
+        newProduct({
+          title: 'Ordered',
+          description: 'Product used to check specification order',
+          specifications: { Alpha: '1', Beta: '2', Gamma: '3' },
+        }),
+      )
+      .expect(201);
+
+    const updated = await request(app)
+      .patch(`/api/products/${created.body.id}`)
+      .set(bearer(adminToken))
+      .send({ specifications: { Gamma: '3', Alpha: '1', Beta: '2' } })
+      .expect(200);
+    const reloaded = await request(app).get(`/api/products/${created.body.id}`);
+
+    expect(Object.keys(updated.body.specifications)).toEqual(['Gamma', 'Alpha', 'Beta']);
+    expect(Object.keys(reloaded.body.specifications)).toEqual(['Gamma', 'Alpha', 'Beta']);
+  });
+
   it('returns 404 for unknown ids and 400 for invalid or non-canonical ones', async () => {
     expect((await request(app).get('/api/products/999999')).status).toBe(404);
     for (const id of ['abc', '0', '-1', '01', '1.0', '0x1', '99999999999']) {
@@ -214,6 +245,39 @@ describe('admin product management', () => {
     expect(badRelated.status).toBe(400);
     expect(emptyPatch.status).toBe(400);
     expect(roundsToZero.status).toBe(400);
+  });
+
+  it('rejects markup that the storefront would render as HTML', async () => {
+    const post = (overrides: Record<string, unknown>) =>
+      request(app).post('/api/products').set(bearer(adminToken)).send(newProduct(overrides));
+
+    expect((await post({ title: '<img src=x onerror=alert(1)>' })).status).toBe(400);
+    expect((await post({ title: 'Nice" onmouseover="alert(1)' })).status).toBe(400);
+    expect((await post({ category: '<b>Tools</b>' })).status).toBe(400);
+    expect((await post({ description: 'Great <script>alert(1)</script>' })).status).toBe(400);
+    expect((await post({ specifications: { Size: '<svg onload=alert(1)>' } })).status).toBe(400);
+
+    expect((await post({ title: '&lt;img src=x onerror=alert(1)&gt;' })).status).toBe(400);
+    expect((await post({ title: '&#60;img src=x&#62;' })).status).toBe(400);
+    expect(
+      (await post({ images: ['https://x"onerror="alert(1)"/a.jpg', 'https://example.com/b.jpg', 'https://example.com/c.jpg'] }))
+        .status,
+    ).toBe(400);
+
+    const existing = (await request(app).get('/api/products').query({ limit: 1 })).body.items[0];
+    const patch = (body: Record<string, unknown>) =>
+      request(app).patch(`/api/products/${existing.id}`).set(bearer(adminToken)).send(body);
+    expect((await patch({ title: '<b>Bold</b>' })).status).toBe(400);
+    expect((await patch({ specifications: { Size: '<img src=x onerror=alert(1)>' } })).status).toBe(400);
+
+    const ok = await post({
+      title: 'Safe Mixer & Pump',
+      description: 'Water absorption < 8%, works at 2" depth',
+      specifications: { Depth: '2" x 6"' },
+      images: ['https://example.com/a"b.jpg', 'https://example.com/b.jpg', 'https://example.com/c.jpg'],
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.body.images[0]).toBe('https://example.com/a%22b.jpg');
   });
 
   it('returns prices exactly as stored (rounded to cents)', async () => {
