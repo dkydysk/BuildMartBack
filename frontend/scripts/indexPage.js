@@ -1,6 +1,7 @@
 import * as Data from "./data.js";
 import * as Utils from "./utils.js";
 import * as Api from "./apiService.js";
+import * as Cart from "./cart.js";
 
 let CATEGORY = null;
 let SEARCH = null;
@@ -224,15 +225,9 @@ nextBtn.addEventListener("click", async function(){
     updatePagination();
 });
 
+// Guests: browser cart; signed-in users: their cart on the server (see cart.js).
 function addToCart(productId){
-    let cart = JSON.parse(localStorage.getItem("cart")) || {};
-    if (cart[productId]) {
-        cart[productId] = cart[productId] + 1;
-    }
-    else {
-        cart[productId] = 1;
-    }
-    localStorage.setItem("cart", JSON.stringify(cart));
+    Cart.addToCart(productId, 1);
 }
 
 function updateCartBadge() {
