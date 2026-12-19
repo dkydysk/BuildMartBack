@@ -1,6 +1,7 @@
 import * as Data from "./data.js";
 import * as Utils from "./utils.js";
 import * as Api from "./apiService.js";
+import * as Cart from "./cart.js";
 
 let currentIndex = 0;
 let galleryImages = [];
@@ -195,25 +196,20 @@ document.getElementById("add-to-cart-button").addEventListener("click", function
     updateCartBadge();
 });
 
-document.getElementById("buy-now-button").addEventListener("click", function(){
+document.getElementById("buy-now-button").addEventListener("click", async function(){
     const urlParams = new URLSearchParams(window.location.search);
     const productId = urlParams.get('id');
     const quantity = parseInt(document.getElementById("quantity-input").value);
     const productName = document.getElementById("product-name").textContent;
-    addToCart(productId, quantity);
+    // Wait for the server cart before leaving the page.
+    await addToCart(productId, quantity);
     Utils.showNotification("Added " + productName + " to cart");
     window.location.href = "/cart.html";
 });
 
+// Guests: browser cart; signed-in users: their cart on the server (see cart.js).
 function addToCart(productId, quantity){
-    let cart = JSON.parse(localStorage.getItem("cart")) || {};
-    if (cart[productId]) {
-        cart[productId] = cart[productId] + quantity;
-    }
-    else {
-        cart[productId] = quantity;
-    }
-    localStorage.setItem("cart", JSON.stringify(cart));
+    return Cart.addToCart(productId, quantity);
 }
 
 async function getById(id){

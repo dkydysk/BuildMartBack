@@ -1,5 +1,6 @@
 import * as Api from "./apiService.js";
 import * as Utils from "./utils.js";
+import * as Cart from "./cart.js";
 import { getSession, isAdmin, saveSession, updateCartBadge } from "./session.js";
 
 const MODES = {
@@ -74,7 +75,10 @@ function setMode(nextMode) {
     mode = nextMode;
     const texts = MODES[mode];
     document.getElementById("auth-title").textContent = texts.title;
-    document.getElementById("auth-subtitle").textContent = texts.subtitle;
+    const checkout = new URLSearchParams(window.location.search).get("reason") === "checkout";
+    document.getElementById("auth-subtitle").textContent = checkout
+        ? "Sign in or create an account to place your order"
+        : texts.subtitle;
     document.getElementById("submit-label").textContent = texts.submit;
     document.getElementById("switch-text").textContent = texts.switchText;
     document.getElementById("switch-button").textContent = texts.switchButton;
@@ -151,6 +155,8 @@ form.addEventListener("submit", async event => {
             ? await Api.login(email, passwordInput.value)
             : await Api.register(email, passwordInput.value);
         saveSession(auth);
+        // The guest cart is moved to the account's cart on the server.
+        await Cart.mergeGuestCart(auth.token);
         window.location.href = redirectTarget(auth);
     } catch (error) {
         const details = error.details || [];
