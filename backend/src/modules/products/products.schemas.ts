@@ -54,12 +54,19 @@ const hasAtMostTwoDecimals = (value: number) => Math.abs(value * 100 - Math.roun
 // the API keeps admin-entered values from turning into stored XSS on the shop pages.
 const HTML_TAG = /<[a-z!/?]/i;
 const ATTRIBUTE_UNSAFE = /[<>"]/;
+// Character references (&lt; &#60; ...) are decoded by the browser inside attributes.
+const CHARACTER_REFERENCE = /&(#|[a-z])/i;
+// Characters that could end a quoted src attribute; WHATWG URL parsing keeps some of them in hosts.
+const URL_UNSAFE = /["'<>`\\\s]/;
 const withoutTags = (schema: z.ZodString) => schema.refine((value) => !HTML_TAG.test(value), 'HTML tags are not allowed');
 const plainLabel = (schema: z.ZodString) =>
   schema.refine((value) => !ATTRIBUTE_UNSAFE.test(value), 'Must not contain <, > or " characters');
 
 const productFields = {
-  title: plainLabel(z.string().trim().min(1).max(200)),
+  title: plainLabel(z.string().trim().min(1).max(200)).refine(
+    (value) => !CHARACTER_REFERENCE.test(value),
+    'HTML character references (such as &lt;) are not allowed',
+  ),
   description: withoutTags(z.string().trim().min(1).max(5000)),
   price: z
     .number()
@@ -75,8 +82,10 @@ const productFields = {
       z
         .url({ protocol: /^https?$/ })
         .max(2048)
-        // Normalized form percent-encodes quotes, spaces and angle brackets.
-        .transform((value) => new URL(value).href),
+        // The normalized form percent-encodes quotes in the path, query and fragment...
+        .transform((value) => new URL(value).href)
+        // ...but not in the host, so anything that could break out of src="..." is refused.
+        .refine((value) => !URL_UNSAFE.test(value), 'URL contains characters that are not allowed'),
     )
     .min(3, 'At least 3 images are required for the product gallery')
     .max(20),
