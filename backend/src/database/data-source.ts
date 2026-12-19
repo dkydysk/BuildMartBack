@@ -7,6 +7,7 @@ import { Product } from '../entities/product.entity';
 import { PromoCode } from '../entities/promo-code.entity';
 import { User } from '../entities/user.entity';
 import { InitialSchema1797179884049 } from './migrations/1797179884049-InitialSchema';
+import { KeepSpecificationOrder1797650000000 } from './migrations/1797650000000-KeepSpecificationOrder';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -20,7 +21,7 @@ export const AppDataSource = new DataSource({
   installExtensions: false,
   entities: [User, Product, Cart, CartItem, PromoCode],
   // Listed explicitly so the same config works under tsx, Vitest and compiled JS.
-  migrations: [InitialSchema1797179884049],
+  migrations: [InitialSchema1797179884049, KeepSpecificationOrder1797650000000],
   migrationsTableName: 'migrations',
   // The schema is managed exclusively through migrations.
   synchronize: false,

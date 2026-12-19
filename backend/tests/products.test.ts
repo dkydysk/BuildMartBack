@@ -138,6 +138,13 @@ describe('GET /api/products/:id and /categories', () => {
     expect(res.body.specifications.Grade).toBe('CDX');
   });
 
+  it('keeps technical specifications in the order they were entered', async () => {
+    const list = await request(app).get('/api/products').query({ search: 'Plywood' });
+    const res = await request(app).get(`/api/products/${list.body.items[0].id}`);
+
+    expect(Object.keys(res.body.specifications)).toEqual(['Dimensions', 'Thickness', 'Grade', 'Plies', 'Exposure', 'Veneer']);
+  });
+
   it('returns 404 for unknown ids and 400 for invalid or non-canonical ones', async () => {
     expect((await request(app).get('/api/products/999999')).status).toBe(404);
     for (const id of ['abc', '0', '-1', '01', '1.0', '0x1', '99999999999']) {
@@ -214,6 +221,26 @@ describe('admin product management', () => {
     expect(badRelated.status).toBe(400);
     expect(emptyPatch.status).toBe(400);
     expect(roundsToZero.status).toBe(400);
+  });
+
+  it('rejects markup that the storefront would render as HTML', async () => {
+    const post = (overrides: Record<string, unknown>) =>
+      request(app).post('/api/products').set(bearer(adminToken)).send(newProduct(overrides));
+
+    expect((await post({ title: '<img src=x onerror=alert(1)>' })).status).toBe(400);
+    expect((await post({ title: 'Nice" onmouseover="alert(1)' })).status).toBe(400);
+    expect((await post({ category: '<b>Tools</b>' })).status).toBe(400);
+    expect((await post({ description: 'Great <script>alert(1)</script>' })).status).toBe(400);
+    expect((await post({ specifications: { Size: '<svg onload=alert(1)>' } })).status).toBe(400);
+
+    const ok = await post({
+      title: 'Safe Mixer',
+      description: 'Water absorption < 8%, works at 2" depth',
+      specifications: { Depth: '2" x 6"' },
+      images: ['https://example.com/a"b.jpg', 'https://example.com/b.jpg', 'https://example.com/c.jpg'],
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.body.images[0]).toBe('https://example.com/a%22b.jpg');
   });
 
   it('returns prices exactly as stored (rounded to cents)', async () => {
