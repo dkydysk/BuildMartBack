@@ -22,11 +22,16 @@ export function saveSession(auth) {
 }
 
 export function clearSession() {
+    const hadSession = localStorage.getItem(TOKEN_KEY) !== null;
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
-    // A signed-in user's local cart is a copy of the account's server cart: it must not be
-    // left behind as a "guest" cart (it would be merged into the next account that signs in).
-    clearStoredCart();
+    if (hadSession) {
+        // A signed-in user's local cart is a copy of the account's server cart: it must not be
+        // left behind as a "guest" cart (it would be merged into the next account that signs in).
+        // A guest's own cart is kept.
+        clearStoredCart();
+        sessionStorage.removeItem("buildmart.cartNotice");
+    }
 }
 
 export function isAdmin(session) {
@@ -93,13 +98,13 @@ const ICONS = {
 
 function signOut() {
     clearSession();
-    updateCartBadge();
     const page = window.location.pathname.split("/").pop();
+    // Reload so nothing of the previous user's data (e.g. the cart page) stays on screen.
     if (page === "admin.html") {
         window.location.href = "index.html";
-        return;
+    } else {
+        window.location.reload();
     }
-    renderAccountMenu(null);
 }
 
 function closeDropdown() {
