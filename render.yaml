@@ -35,7 +35,7 @@ services:
       - key: JWT_EXPIRES_IN
         value: 1d
       - key: CORS_ORIGINS
-        value: https://buildmart-storefront.onrender.com
+        value: https://buildmart-storefront-ljyh.onrender.com
       - key: SEED_ON_START
         value: "true"
       - key: ADMIN_EMAIL
