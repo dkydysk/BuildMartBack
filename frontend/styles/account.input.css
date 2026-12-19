@@ -1,0 +1,15 @@
+/*
+ * Styles of the account menu, the sign-in page and the admin panel.
+ * Built separately (npm run build:account-css) so that the storefront's original
+ * style.css stays byte-for-byte unchanged. Only theme variables and the utilities used
+ * by the files below are emitted; the base reset comes from style.css.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "../pages/login.html";
+@source "../pages/admin.html";
+@source "../scripts/session.js";
+@source "../scripts/authPage.js";
+@source "../scripts/adminPage.js";
